@@ -3,6 +3,7 @@ import { h, limpiar, icono, toast, mmss } from "./util.js";
 import { DURACION } from "./grupo.js";
 import { app, cargarTodo, cargarSesion, relojAhora, pararReloj, suscribir, etiquetaPeriodo } from "./estado.js";
 import { pedirPersistencia } from "./idb.js";
+import { mantenerPantalla, pantalla } from "./pantalla.js";
 import { vistaInicio } from "./views/inicio.js";
 import { vistaNuevo } from "./views/nuevo.js";
 import { vistaPartido } from "./views/partido.js";
@@ -104,8 +105,18 @@ function renderRuta() {
     cont.append(h("div", { class: "vacio" }, h("strong", { text: "No se pudo abrir esta pantalla" }), h("p", { text: e.message })));
   }
   cont.focus({ preventScroll: true });
+  if (nombre === "partido") setTimeout(avisarPantalla, 1500);
   actualizarCabecera();
   window.scrollTo(0, 0);
+}
+
+let pantallaAvisada = false;
+function avisarPantalla() {
+  if (pantallaAvisada || pantalla.activa || document.visibilityState !== "visible") return;
+  pantallaAvisada = true;
+  toast(pantalla.soportado
+    ? "No se puede mantener la pantalla encendida: desactiva el ahorro de batería y toca la pantalla."
+    : "Este navegador no puede mantener la pantalla encendida: pon el bloqueo automático en «Nunca» durante el partido.", "aviso");
 }
 
 export function actualizarCabecera() {
@@ -164,13 +175,14 @@ async function arrancar() {
   try { aplicarTema(localStorage.getItem("tema")); } catch { /* sin almacenamiento */ }
   construirShell();
   actualizarBotonTema();
+  mantenerPantalla();
   try {
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
       if (!document.documentElement.dataset.theme) actualizarBotonTema();
     });
   } catch { /* navegador antiguo */ }
   const main = document.getElementById("vista");
-  main.append(h("div", { class: "vacio" }, h("strong", { text: "Cargando…" }), h("p", { text: "Abriendo los datos del iPad." })));
+  main.append(h("div", { class: "vacio" }, h("strong", { text: "Cargando…" }), h("p", { text: "Abriendo los datos guardados." })));
   try {
     await Promise.race([
       cargarTodo(),

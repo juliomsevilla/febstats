@@ -46,12 +46,13 @@ function tx(store, modo, fn) {
     let out;
     try { out = fn(s); } catch (e) { rechazar(e); return; }
     t.oncomplete = () => resolver(out && out.result !== undefined ? out.result : out);
-    t.onerror = () => rechazar(t.error);
-    t.onabort = () => rechazar(t.error);
+    t.onerror = () => rechazar(fallo(t.error));
+    t.onabort = () => rechazar(fallo(t.error));
   }));
 }
 
-const pedir = (req) => new Promise((resolver, rechazar) => { req.onsuccess = () => resolver(req.result); req.onerror = () => rechazar(req.error); });
+const fallo = (e) => e || new Error("No se pudo guardar en este dispositivo.");
+const pedir = (req) => new Promise((resolver, rechazar) => { req.onsuccess = () => resolver(req.result); req.onerror = () => rechazar(fallo(req.error)); });
 
 export const idb = {
   async get(store, clave) { return tx(store, "readonly", (s) => pedir(s.get(clave))); },
@@ -75,7 +76,7 @@ export const idb = {
         t.objectStore("eventos").delete(c.primaryKey);
         c.continue();
       };
-      t.oncomplete = resolver; t.onerror = () => rechazar(t.error);
+      t.oncomplete = resolver; t.onerror = () => rechazar(fallo(t.error));
     });
   },
 };

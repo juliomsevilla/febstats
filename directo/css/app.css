@@ -344,7 +344,7 @@ select { max-width: 280px; }
 .nota-fila b { font-size: 13px; }
 .nota-fila .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .vacio-lista { padding: 20px 6px; }
-.nota-detalle { min-height: 300px; }
+.nota-detalle { min-height: 280px; }
 .nd-cab { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; border-bottom: 1px solid var(--borde); padding-bottom: 10px; margin-bottom: 12px; }
 .nd-cab h2 { font-size: 20px; }
 .md { font-size: 14px; line-height: 1.6; }
@@ -754,8 +754,6 @@ select { max-width: 280px; }
 .tl-opciones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
 .tl-opciones .btn { min-height: 56px; font-size: 16px; font-weight: 700; }
 .tl-dialogo .chips-asistencia { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.tira-rebote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.tira-rebote .tt-cab { flex-basis: 100%; }
 .rebote-eq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-left: 4px solid var(--eq-color, var(--acento)); background: var(--panel-2); border-radius: 8px; }
 .sup-herr { display: flex; gap: 6px; margin: 2px 0 6px; }
 .sup-herr .btn { min-height: 36px; }
@@ -809,7 +807,7 @@ html.movil { --cab: calc(48px + env(safe-area-inset-top, 0px)); }
 html.movil .cab { flex-wrap: nowrap; height: var(--cab); padding-block: 0; }
 html.movil body[data-ruta="partido"] .cab { display: none; }
 html.movil body[data-ruta="partido"] main { max-width: none; margin: 0; padding: 4px max(4px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px)); }
-html.movil .movil-directo { display: grid; grid-template-columns: 58px 168px minmax(0, 1fr) 58px; grid-template-rows: auto minmax(0, 1fr); gap: 4px; height: calc(100dvh - 4px - max(4px, env(safe-area-inset-bottom, 0px))); min-height: 300px; }
+html.movil .movil-directo { display: grid; grid-template-columns: 58px 168px minmax(0, 1fr) 58px; grid-template-rows: auto minmax(0, 1fr); gap: 4px; height: calc(100dvh - 4px - max(4px, env(safe-area-inset-bottom, 0px))); min-height: 280px; }
 .movil-cab { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
 html.movil .marcador { padding: 2px 8px; border-radius: 10px; }
 html.movil .marcador-eq { flex-direction: row; flex-wrap: wrap; align-content: center; align-items: center; justify-content: flex-start; column-gap: 8px; }
@@ -824,7 +822,7 @@ html.movil .tm-btn { min-height: 28px; padding: 1px 7px; }
 html.movil .reloj-central { min-width: 0; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; align-content: center; align-items: center; column-gap: 6px; }
 html.movil .reloj-periodo { justify-content: center; }
 html.movil .posesion-linea, html.movil .flecha-pill { grid-column: 1; }
-html.movil .flecha-pill { min-height: 22px; padding: 0 6px; font-size: 9.5px; max-width: 105px; overflow: hidden; white-space: nowrap; }
+html.movil .flecha-pill { min-height: 28px; padding: 0 6px; font-size: 9.5px; max-width: 105px; overflow: hidden; white-space: nowrap; }
 html.movil .reloj-digital { grid-column: 2; grid-row: 1 / span 2; padding: 0 4px; }
 html.movil .reloj-digital b { font-size: 28px; }
 html.movil .controles-movil .btn { min-height: 100%; padding: 0 9px; }
@@ -846,11 +844,26 @@ html.movil .pista-pie .btn { margin-left: auto; font-size: 11px; padding: 0 4px;
 html.movil .cancha-wrap { min-height: 0; min-width: 0; aspect-ratio: auto; }
 html.movil .tarjeta-tiro-flotante { top: auto; bottom: 4px; width: min(360px, 96%); }
 html.movil .tarjeta-tiro-flotante p { display: none; }
-.capa-movil { position: absolute; inset: 0; z-index: 5; overflow: auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 4px; }
-html.movil .capa-movil > * { flex: none; }
-html.movil .tira-rebote { flex-direction: row; gap: 5px; }
-html.movil .capa-movil .chip-asistencia { min-height: 36px; padding: 4px 9px; font-size: 12px; }
 html.movil .dlg { max-height: 96dvh; }
 html.movil .dlg-head { padding: 8px 12px; }
 html.movil .dlg-body { padding: 10px 12px; max-height: calc(96dvh - 54px); }
 html.movil .dlg .controles-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html.movil .pie-sel .btn.mini { min-width: 30px; min-height: 28px; }
+@media (pointer: coarse) { html:not(.movil) .pie-sel .btn.mini { min-width: 32px; min-height: 30px; } }
+button { touch-action: manipulation; }
+
+/* ---------- Ventanas de asistencia y rebote ---------- */
+.pregunta { display: flex; flex-direction: column; gap: 10px; }
+.pregunta .rebote-eq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-left: 4px solid var(--eq-color, var(--acento)); background: var(--panel-2); border-radius: 8px; }
+.pregunta .rebote-nombre { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pregunta .chip-asistencia { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 76px; min-height: 52px; background: var(--panel); font-size: 12px; }
+.pregunta .chip-asistencia b { font-size: 18px; }
+.dlg .pregunta .acciones { margin-top: 0; justify-content: stretch; }
+.pregunta .acciones .btn { width: 100%; min-height: 48px; font-size: 16px; }
+html.movil .pregunta { gap: 6px; }
+html.movil .pregunta > .sub { font-size: 11px; }
+html.movil .pregunta .rebote-eq { gap: 5px; padding: 4px 6px; }
+html.movil .pregunta .rebote-nombre { font-size: 11px; }
+html.movil .pregunta .chip-asistencia { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 2px; overflow: hidden; }
+html.movil .pregunta .chip-asistencia span { max-width: 100%; font-size: 9.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.movil .pregunta .acciones .btn { min-height: 40px; }

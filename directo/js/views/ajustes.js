@@ -5,6 +5,7 @@ import { app, cargarTodo, borrarSesion } from "../estado.js";
 import { idb, pedirPersistencia } from "../idb.js";
 import { APP_VERSION } from "../grupo.js";
 import { navegar } from "../app.js";
+import { pantalla } from "../pantalla.js";
 
 // Pestañas de Ajustes (igual que en FEBstats Companion).
 const TABS = [["almacen", "Almacenamiento y datos"], ["ayuda", "Ayuda"], ["autoria", "Autoría"], ["licencia", "Licencia"]];
@@ -34,6 +35,7 @@ export function vistaAjustes(cont) {
           h("h2", { text: "Almacenamiento" }),
           h("dl", { class: "datos-clave" },
             h("div", null, h("dt", { text: "Persistencia" }), h("dd", null, p.persistido ? h("span", { class: "pill ok", text: "Concedida" }) : h("span", { class: "pill aviso", text: "No concedida" }))),
+            h("div", null, h("dt", { text: "Pantalla siempre encendida" }), h("dd", null, pantalla.activa ? h("span", { class: "pill ok", text: "Activa" }) : h("span", { class: "pill aviso", text: pantalla.soportado ? "No concedida" : "No disponible" }))),
             h("div", null, h("dt", { text: "Uso" }), h("dd", { text: p.uso != null ? `${(p.uso / 1048576).toFixed(1)} MB` : "—" })),
             h("div", null, h("dt", { text: "Cuota" }), h("dd", { text: p.cuota ? `${(p.cuota / 1048576).toFixed(0)} MB` : "—" })),
             h("div", null, h("dt", { text: "Grupos" }), h("dd", { text: String(app.grupos.length) })),

@@ -37,11 +37,10 @@ export function vistaPartido(cont) {
   cont.append(raiz);
   let ubicacion = null;              // { xinv, yinv, basket } al tocar la pista
   let pendiente = null;              // { tipo: 1|2|3, tl, xinv, yinv, basket }
-  let asistencia = null;             // { lado, tiroUid }
   let serieTL = null;                // { lado, dorsal, total, hechos, codigo }: serie de tiros libres tras una falta
-  let rebote = null;                 // { ladoTirador, tiroUid }: rebote pendiente tras un tiro fallado
   let verTodos = false;
   let pidiendoDefensa = false;
+  let anotando = false;
 
   const off = suscribir(() => { if (raiz.isConnected) pintar(); });
 
@@ -145,14 +144,9 @@ export function vistaPartido(cont) {
 
   function pintar() {
     if (!app.sesion) return;
-    if (asistencia) {
-      const anul = new Set(app.eventos.filter((e) => e.t === "anulacion").map((e) => e.datos?.ref));
-      const ult = [...app.eventos].reverse().find((e) => !["reloj", "posesion", "anulacion"].includes(e.t) && !anul.has(e.uid));
-      if (!ult || ult.uid !== asistencia.tiroUid) asistencia = null;
-    }
     const enPistaSel = app.seleccion && jugadorEnPista(app.seleccion.lado, app.seleccion.dorsal);
     if (app.seleccion && (!rosterTiene(app.seleccion) || (!enPistaSel && personaExpulsada(app.seleccion)))) {
-      app.seleccion = null; asistencia = null; pendiente = null; ubicacion = null;
+      app.seleccion = null; pendiente = null; ubicacion = null;
     }
     limpiar(raiz);
     raiz.classList.toggle("finalizado", app.sesion.estado === "final");
@@ -182,14 +176,11 @@ export function vistaPartido(cont) {
 
   function pantallaMovil() {
     const defensa = equipoDefensor(app.sesion.reloj.cuarto); // izquierda = quien defiende esa zona, como en el iPad
-    const capas = [asistencia ? tiraAsistencia() : null, rebote ? tiraRebote() : null].filter(Boolean);
-    const cancha = canchaWrap();
-    if (capas.length) cancha.append(h("div", { class: "capa-movil" }, capas));
     return h("div", { class: "directo movil-directo" },
       h("div", { class: "movil-cab" }, marcador(), controlesMovil()),
       columnaMovil(defensa),
       h("div", { class: "movil-panel" }, barraTiros(), accionesFila(), piePista()),
-      cancha,
+      canchaWrap(),
       columnaMovil(otroLado(defensa)));
   }
 
@@ -198,7 +189,7 @@ export function vistaPartido(cont) {
     const copia = estadoCopia();
     return h("div", { class: "controles-movil" },
       btn(corriendo ? "Parar" : "Iniciar", alternarReloj, { clase: "btn pequeno " + (corriendo ? "aviso" : "primario") }),
-      btn("Deshacer", async () => { const ev = await deshacer(); toast(ev ? `Anulado: ${resumenEvento(ev)}` : "No hay nada que deshacer.", ev ? "ok" : "aviso"); }, { clase: "btn pequeno" }),
+      btn("Deshacer", async () => { serieTL = null; pendiente = null; const ev = await deshacer(); toast(ev ? `Anulado: ${resumenEvento(ev)}` : "No hay nada que deshacer.", ev ? "ok" : "aviso"); }, { clase: "btn pequeno" }),
       btn(copia.vieja ? "Más ⚠" : "Más", abrirMas, { clase: "btn pequeno" + (copia.vieja ? " aviso" : ""), title: "Resto de controles y secciones" }));
   }
 
@@ -316,7 +307,7 @@ export function vistaPartido(cont) {
       btn("+1", () => ajustarReloj(1), { clase: "btn pequeno control", title: "Sumar 1 segundo" }),
       btn("+10", () => ajustarReloj(10), { clase: "btn pequeno control", title: "Sumar 10 segundos" }),
       btn(s.reloj.corriendo ? "Parar" : "Iniciar", alternarReloj, { clase: "btn pequeno control " + (s.reloj.corriendo ? "aviso" : "primario"), icon: s.reloj.corriendo ? "pausa" : "play" }),
-      btn("Deshacer", async () => { const ev = await deshacer(); toast(ev ? `Anulado: ${resumenEvento(ev)}` : "No hay nada que deshacer.", ev ? "ok" : "aviso"); }, { clase: "btn pequeno control", icon: "deshacer" }),
+      btn("Deshacer", async () => { serieTL = null; pendiente = null; const ev = await deshacer(); toast(ev ? `Anulado: ${resumenEvento(ev)}` : "No hay nada que deshacer.", ev ? "ok" : "aviso"); }, { clase: "btn pequeno control", icon: "deshacer" }),
       btn("Fin cuarto", cerrarCuarto, { clase: "btn pequeno control" }),
       btn("Siguiente", siguiente, { clase: "btn pequeno control primario", title: esUltimoCuarto() ? "Siguiente cuarto, prórroga o final" : "Siguiente cuarto" }),
       btn("Boxscore", () => navegar("boxscore"), { clase: "btn pequeno control", icon: "boxscore", title: "Ver el boxscore del partido" }),
@@ -349,8 +340,6 @@ export function vistaPartido(cont) {
   function centroPista() {
     return h("section", { class: "pista-central" },
       barraTiros(),
-      asistencia ? tiraAsistencia() : null,
-      rebote ? tiraRebote() : null,
       canchaWrap(),
       piePista(),
       accionesFila());
@@ -430,9 +419,12 @@ export function vistaPartido(cont) {
       h("button", { type: "button", class: "btn pequeno fantasma", onclick: () => { verTodos = !verTodos; pintar(); } }, verTodos ? "Solo este cuarto" : "Todo el partido"));
   }
 
+  // La serie de tiros libres pertenece a un jugador: con otro seleccionado no se muestra ni se cuenta.
+  const enSerie = () => !!serieTL && !app.seleccion?.coach && app.seleccion?.lado === serieTL.lado && String(app.seleccion?.dorsal) === String(serieTL.dorsal);
+
   function tarjetaTiroFlotante() {
     const p = pendiente;
-    const tipo = p.tl ? (serieTL ? `Tiro libre ${serieTL.hechos + 1} de ${serieTL.total}` : "Tiro libre") : p.tipo === 3 ? "Triple" : "2 puntos";
+    const tipo = p.tl ? (enSerie() ? `Tiro libre ${serieTL.hechos + 1} de ${serieTL.total}` : "Tiro libre") : p.tipo === 3 ? "Triple" : "2 puntos";
     const dorsal = app.seleccion?.dorsal ?? "";
     const nombre = nombreJugador(nombreSel(), dorsal);
     const etiqueta = nombre ? `#${dorsal} ${nombreCorto(nombre)}` : `#${dorsal}`;
@@ -449,53 +441,56 @@ export function vistaPartido(cont) {
       h("div", { class: "ttf-acciones" },
         h("button", { type: "button", class: "btn anota", onclick: () => registrarTiro("acierto") }, "ANOTA"),
         h("button", { type: "button", class: "btn falla", onclick: () => registrarTiro("fallo") }, "FALLA"),
-        h("button", { type: "button", class: "btn fantasma", onclick: () => { pendiente = null; ubicacion = null; serieTL = null; pintar(); } }, serieTL ? "Dejar la serie" : "Cancelar")));
+        h("button", { type: "button", class: "btn fantasma", onclick: () => { if (enSerie()) serieTL = null; pendiente = null; ubicacion = null; pintar(); } }, enSerie() ? "Dejar la serie" : "Cancelar")));
+  }
+
+  // Preguntas tras un tiro (asistencia y rebote): ventana propia, con «Cancelar» si no se quiere informar.
+  function preguntar(titulo, texto, contenido) {
+    const abierta = Date.now();
+    const cuerpo = h("div", { class: "pregunta" },
+      h("p", { class: "sub", text: texto }),
+      contenido((fn) => async () => {
+        if (Date.now() - abierta < 350) return; // el segundo toque de un doble toque no contesta la pregunta
+        if (!d.open || cuerpo.dataset.hecha) return;
+        cuerpo.dataset.hecha = "1";
+        d.close();
+        await fn();
+        pintar();
+      }),
+      h("div", { class: "acciones" }, btn("Cancelar", () => d.close(), { clase: "btn grande" })));
+    const d = dialogo(titulo, cuerpo, { ancho: "ancho" });
+    d.onclick = null; // tocar fuera no la cierra por accidente
+  }
+
+  function fichaJugador(lado, dorsal, onclick) {
+    const nombre = nombreJugador(jugadores(lado).find((x) => x.dorsal === String(dorsal))?.nombre, dorsal);
+    return h("button", { type: "button", class: "chip-asistencia", onclick },
+      h("b", { text: `#${dorsal}` }), nombre ? h("span", { text: nombreCorto(nombre) }) : null);
   }
 
   // Tras un tiro fallado (o el último tiro libre fallado) se pregunta quién se lleva el rebote.
-  function tiraRebote() {
-    const grupo = (lado) => {
-      const enPista = app.proy?.oncourt[lado] || [];
-      return h("div", { class: "rebote-eq", style: estiloLado(lado) },
-        h("b", { text: equipo(lado).nombre }),
-        enPista.map((d) => {
-          const j = jugadores(lado).find((x) => x.dorsal === String(d));
-          const nombre = nombreJugador(j?.nombre, d);
-          return h("button", { type: "button", class: "chip-asistencia", onclick: () => elegirRebote(lado, d) }, nombre ? `#${d} ${nombreCorto(nombre)}` : `#${d}`);
-        }),
-        h("button", { type: "button", class: "chip-asistencia", onclick: () => elegirRebote(lado, null) }, "Equipo"));
-    };
-    return h("div", { class: "tira-asistencia tira-rebote" },
-      h("div", { class: "tt-cab" }, h("b", { text: "¿Rebote?" }), h("span", { class: "sub", text: "Toca quién lo coge, «Equipo» si no hay un jugador claro, o «Nadie» si sale fuera" })),
-      grupo(rebote.ladoTirador), grupo(otroLado(rebote.ladoTirador)),
-      h("button", { type: "button", class: "btn fantasma", onclick: () => { rebote = null; pintar(); } }, "Nadie"));
+  function preguntarRebote(ladoTirador) {
+    preguntar("¿Rebote?", "Toca quién lo coge, o «Equipo» si no hay un jugador claro. Si sale fuera o no quieres anotarlo, «Cancelar».",
+      (responder) => [ladoTirador, otroLado(ladoTirador)].map((lado) => {
+        const elegir = (dorsal) => responder(() => anotarRebote(lado, dorsal, lado === ladoTirador ? "of" : "def"));
+        return h("div", { class: "rebote-eq", style: estiloLado(lado) },
+          h("b", { class: "rebote-nombre", text: `${equipo(lado).nombre} · ${lado === ladoTirador ? "ofensivo" : "defensivo"}` }),
+          (app.proy?.oncourt[lado] || []).map((d) => fichaJugador(lado, d, elegir(d))),
+          h("button", { type: "button", class: "chip-asistencia", onclick: elegir(null) }, "Equipo"));
+      }));
   }
 
-  async function elegirRebote(lado, dorsal) {
-    const r = rebote;
-    rebote = null;
-    if (!r) return;
-    const tipo = lado === r.ladoTirador ? "of" : "def";
-    await lote(async () => {
-      await agregar("rebote", { lado, dorsal: dorsal == null ? undefined : String(dorsal), datos: { tipo, equipo: dorsal == null } });
-      if (tipo === "def") await cambiarAtaque(lado);
-    });
-    pintar();
-  }
+  const anotarRebote = (lado, dorsal, tipo) => lote(async () => {
+    await agregar("rebote", { lado, dorsal: dorsal == null ? undefined : String(dorsal), datos: { tipo, equipo: dorsal == null } });
+    if (tipo === "def") await cambiarAtaque(lado);
+  });
 
-  function tiraAsistencia() {
-    const lado = asistencia.lado;
-    const tiro = app.proy?.tiros.find((t) => t.uid === asistencia.tiroUid);
-    const enPista = (app.proy?.oncourt[lado] || []).filter((d) => String(d) !== String(tiro?.dorsal));
-    return h("div", { class: "tira-asistencia" },
-      h("div", { class: "tt-cab" }, h("b", { text: "¿Asistencia?" }), h("span", { class: "sub", text: "Toca el pasador o «No»" })),
-      h("div", { class: "chips-asistencia" },
-        enPista.map((d) => {
-          const j = jugadores(lado).find((x) => x.dorsal === String(d));
-          const nombre = nombreJugador(j?.nombre, d);
-          return h("button", { type: "button", class: "chip-asistencia", onclick: () => darAsistencia(lado, d) }, nombre ? `#${d} ${nombreCorto(nombre)}` : `#${d}`);
-        }),
-        h("button", { type: "button", class: "btn fantasma", onclick: () => { asistencia = null; pintar(); } }, "No")));
+  function preguntarAsistencia(tiro) {
+    const lado = tiro.lado;
+    const companeros = (app.proy?.oncourt[lado] || []).filter((d) => String(d) !== String(tiro.dorsal));
+    preguntar("¿Asistencia?", `Canasta de #${tiro.dorsal} (${equipo(lado).nombre}). Toca el pasador. Si no hubo asistencia o no quieres anotarla, «Cancelar».`,
+      (responder) => h("div", { class: "rebote-eq", style: estiloLado(lado) },
+        companeros.map((d) => fichaJugador(lado, d, responder(() => agregar("asistencia", { lado, dorsal: d, datos: { tiroUid: tiro.uid } }))))));
   }
 
   function accionesFila() {
@@ -509,21 +504,23 @@ export function vistaPartido(cont) {
         class: "accion-mini",
         disabled: !habilitado || expulsado,
         title: largo,
-        onclick: () => {
+        onclick: async () => {
+          if (anotando) return; // doble toque
           const sel = app.seleccion;
           if (!sel) { toast("Primero toca un jugador.", "aviso"); return; }
           if (personaExpulsada(sel)) {
             toast("Está expulsado: no se le pueden asignar más acciones.", "aviso");
             return;
           }
-          adaptador((accion, sub) => {
+          anotando = true;
+          try { await adaptador((accion, sub) => {
             if (accion === "rebote") return accionRebote(sub);
             if (accion === "asistencia") return accionAsistencia();
             if (accion === "robo") return accionRobo();
             if (accion === "perdida") return accionPerdida();
             if (accion === "tapon") return accionSimple("tapon", "Tapón");
             if (accion === "falta_recibida") return accionSimple("falta", "Falta recibida", { clase: "recibida", tipo: null });
-          });
+          }); } finally { anotando = false; }
         },
       },
         h("b", { text: sigla }),
@@ -669,7 +666,7 @@ export function vistaPartido(cont) {
             await lote(async () => {
               for (let i = 0; i < en.length; i++) await agregar("sustitucion", { lado, dorsal: sa[i] ?? undefined, datos: { sale: sa[i] ?? null, entra: en[i] } });
             });
-            asistencia = null; pendiente = null; ubicacion = null; app.seleccion = null;
+            pendiente = null; ubicacion = null; app.seleccion = null;
             toast(`${en.length} cambio${en.length === 1 ? "" : "s"} en ${equipo(lado).nombre}. «Deshacer» los anula.`, "ok");
             pintar();
           }, { clase: "btn primario", disabled: valido ? null : true })));
@@ -812,7 +809,9 @@ export function vistaPartido(cont) {
       toast("Toca primero la pista para situar el tiro de 2 o 3 puntos.", "aviso");
       return;
     }
-    asistencia = null;
+    if (tipo !== 1 && puntosDeTiro(ubicacion.xinv, ubicacion.yinv) !== tipo) { rechazarZona(tipo); return; }
+    // Un tiro de campo, o un tiro libre de otro jugador, da por terminada la serie anterior.
+    if (tipo !== 1 || !enSerie()) serieTL = null;
     const u = tipo === 1 ? null : ubicacion;
     pendiente = {
       tipo, tl: tipo === 1,
@@ -821,6 +820,20 @@ export function vistaPartido(cont) {
     };
     if (tipo === 1) ubicacion = null;
     pintar();
+  }
+
+  // El punto manda: un tiro situado en zona de 3 no puede ser de 2, ni al revés. Se descarta y hay que volver a tocar.
+  function rechazarZona(tipo) {
+    const real = tipo === 2 ? 3 : 2;
+    pendiente = null;
+    ubicacion = null;
+    pintar();
+    const abierta = Date.now(); // el aviso puede abrirse con el dedo aún sobre la pista: ese mismo toque no lo cierra
+    const d = dialogo(`Punto en zona de ${real}`, h("div", { class: "pregunta" },
+      h("p", { text: `Ese punto está en zona de ${real} puntos: no se puede registrar como tiro de ${tipo}.` }),
+      h("p", { class: "sub", text: "Toca de nuevo la pista en el lugar del tiro y elige el tipo." }),
+      h("div", { class: "acciones" }, btn("Entendido", () => { if (Date.now() - abierta >= 350) d.close(); }, { clase: "btn primario grande" }))));
+    d.onclick = null;
   }
 
   function alTocarPista(p) {
@@ -843,6 +856,7 @@ export function vistaPartido(cont) {
     }
     const xinv = basket === "right" ? C.L - p.x : p.x;
     const yinv = basket === "right" ? C.W - p.y : p.y;
+    if (pendiente && puntosDeTiro(xinv, yinv) !== pendiente.tipo) { rechazarZona(pendiente.tipo); return; }
     ubicacion = { xinv, yinv, basket };
     if (pendiente) pendiente = { ...pendiente, xinv, yinv, basket };
     pintar();
@@ -863,11 +877,7 @@ export function vistaPartido(cont) {
     const X = xinv == null ? null : (derecha ? 28 - xinv : xinv);
     const Y = yinv == null ? null : (derecha ? 15 - yinv : yinv);
     const tipo = p.tipo;
-    if (xinv != null && (tipo === 2 || tipo === 3) && puntosDeTiro(xinv, yinv) !== tipo) {
-      const real = puntosDeTiro(xinv, yinv);
-      const sigue = await confirmar("¿Seguro que es de " + tipo + "?", `El punto tocado está ${real === 3 ? "fuera" : "dentro"} de la línea de 3 puntos: sería un tiro de ${real}.`, { ok: `Registrar de ${tipo}`, });
-      if (!sigue) return;
-    }
+    if (xinv != null && puntosDeTiro(xinv, yinv) !== tipo) { rechazarZona(tipo); return; }
     pendiente = null;
     ubicacion = null;
     const ev = await agregar("tiro", {
@@ -880,35 +890,27 @@ export function vistaPartido(cont) {
     });
     // En una serie de tiros libres el tirador sigue seleccionado; con 2/3 puntos se libera como siempre.
     if (!s.coach && tipo !== 1) app.seleccion = null;
-    if (resultado === "acierto" && tipo !== 1) asistencia = { lado: s.lado, tiroUid: ev.uid };
-    else asistencia = null;
-    if (resultado === "acierto" && tipo !== 1) await cambiarAtaque(otroLado(s.lado));
-    if (resultado === "fallo" && tipo !== 1) rebote = { ladoTirador: s.lado, tiroUid: ev.uid };
+    const campo = tipo !== 1;
+    let rebotePara = campo && resultado === "fallo" ? s.lado : null;
+    if (campo && resultado === "acierto") await cambiarAtaque(otroLado(s.lado));
     if (tipo === 1 && serieTL && serieTL.lado === s.lado && String(serieTL.dorsal) === String(s.dorsal)) {
       serieTL.hechos += 1;
       if (serieTL.hechos < serieTL.total) pendiente = nuevoPendienteTL(s.lado);
       else {
         serieTL = null;
         if (resultado === "acierto") await cambiarAtaque(otroLado(s.lado)); // el último tiro libre anotado cede la posesión
-        else rebote = { ladoTirador: s.lado, tiroUid: ev.uid };
+        else rebotePara = s.lado;
       }
     }
     pintar();
-  }
-
-  async function darAsistencia(lado, dorsal) {
-    if (!asistencia) return;
-    const tiroUid = asistencia.tiroUid;
-    asistencia = null;
-    await agregar("asistencia", { lado, dorsal, datos: { tiroUid } });
-    pintar();
+    if (rebotePara) preguntarRebote(rebotePara);
+    else if (campo && resultado === "acierto") preguntarAsistencia({ uid: ev.uid, lado: s.lado, dorsal: s.dorsal });
   }
 
   const accionRebote = (tipo) => lote(() => accionReboteInterno(tipo));
   async function accionReboteInterno(tipo) {
     const s = app.seleccion;
     if (!s) return;
-    asistencia = null;
     await eventoJugador("rebote", { tipo });
     if (tipo === "def") await cambiarAtaque(s.lado);
     pintar();
@@ -918,7 +920,6 @@ export function vistaPartido(cont) {
   async function accionRoboInterno() {
     const s = app.seleccion;
     if (!s) return;
-    asistencia = null;
     await eventoJugador("robo");
     await agregar("perdida", { lado: otroLado(s.lado), datos: { equipo: true, causa: "robo" } });
     await cambiarAtaque(s.lado);
@@ -929,7 +930,6 @@ export function vistaPartido(cont) {
   async function accionPerdidaInterno() {
     const s = app.seleccion;
     if (!s) return;
-    asistencia = null;
     await eventoJugador("perdida");
     await cambiarAtaque(otroLado(s.lado));
     pintar();
@@ -1028,6 +1028,7 @@ export function vistaPartido(cont) {
         ? etiqueta
         : `${etiqueta} (banquillo)`;
     const actual = estadoFalta(s, enPista, opciones[0][0]).actual;
+    let enviada = false; // un doble toque no debe registrar dos faltas
     const d = dialogo("Falta", h("div", { class: "falta-dialogo" },
       h("p", { class: "sub", text: contexto }),
       h("p", { class: "falta-estado", text: actual }),
@@ -1043,6 +1044,8 @@ export function vistaPartido(cont) {
             class: "falta-opcion" + (estado.expulsa ? " peligro" : ""),
             title: detalle,
             onclick: async () => {
+              if (enviada) return;
+              enviada = true;
               await aplicarFalta(s, enPista, codigo);
               d.close();
             },
@@ -1093,11 +1096,11 @@ export function vistaPartido(cont) {
     serieTL = { lado, dorsal, total, hechos: 0, codigo };
     pendiente = nuevoPendienteTL(lado);
     ubicacion = null;
-    asistencia = null;
     pintar();
   }
 
   async function aplicarFalta(s, enPista, codigo) {
+    serieTL = null; pendiente = null; ubicacion = null; // una falta nueva anula lo que estuviera a medias
     const quien = s.coach ? nombreSel() : etiquetaJugador(nombreSel(), s.dorsal);
     if (enPista) {
       await agregar("falta", { lado: s.lado, dorsal: s.dorsal, datos: { tipo: codigo, clase: "cometida" } });
@@ -1125,7 +1128,6 @@ export function vistaPartido(cont) {
   async function accionSimple(tipo, nombre, datos = {}) {
     const s = app.seleccion;
     if (!s) return;
-    asistencia = null;
     await eventoJugador(tipo, datos);
     toast(`${nombre}: ${nombreSel()}.`, "ok");
     pintar();
@@ -1134,16 +1136,12 @@ export function vistaPartido(cont) {
   async function accionAsistencia() {
     const s = app.seleccion;
     if (!s) return;
-    let tiro = asistencia;
-    if (!tiro) {
-      const ultimo = [...(app.proy?.tiros || [])].reverse().find((t) => t.lado === s.lado && t.resultado === "acierto" && t.puntos !== 1);
-      if (!ultimo) { toast("Primero registra un tiro anotado.", "aviso"); return; }
-      tiro = { lado: s.lado, tiroUid: ultimo.uid };
-    }
-    if (tiro.lado !== s.lado) { toast("La asistencia debe ser del mismo equipo que anotó.", "aviso"); return; }
+    const ultimo = [...(app.proy?.tiros || [])].reverse().find((t) => t.lado === s.lado && t.resultado === "acierto" && t.puntos !== 1);
+    if (!ultimo) { toast("Primero registra un tiro anotado.", "aviso"); return; }
+    const tiro = { lado: s.lado, tiroUid: ultimo.uid };
     const t = app.proy?.tiros.find((x) => x.uid === tiro.tiroUid);
     if (t && !s.coach && String(t.dorsal) === String(s.dorsal)) { toast("El pasador no puede ser el anotador.", "aviso"); return; }
-    asistencia = null;
+    if (app.eventos.some((e) => e.t === "asistencia" && e.datos?.tiroUid === tiro.tiroUid && !app.eventos.some((x) => x.t === "anulacion" && x.datos?.ref === e.uid))) { toast("Esa canasta ya tiene asistencia.", "aviso"); return; }
     await eventoJugador("asistencia", { tiroUid: tiro.tiroUid });
     pintar();
   }
@@ -1161,7 +1159,6 @@ export function vistaPartido(cont) {
     const sale = s.dorsal;
     const saleJ = jugadores(lado).find((j) => j.dorsal === String(sale));
     const entraJ = jugadores(lado).find((j) => j.dorsal === String(entra));
-    asistencia = null;
     pendiente = null;
     ubicacion = null;
     await agregar("sustitucion", { lado, dorsal: sale, datos: { sale, entra: String(entra) } });
@@ -1261,6 +1258,11 @@ export function vistaPartido(cont) {
       h("div", { class: "acciones" },
         btn("Cancelar", () => d.close(), { clase: "btn" }),
         btn("Guardar", async () => {
+          const pts = Number(form.datos.puntos);
+          if (ev.t === "tiro" && pts !== 1 && form.datos.Xinv != null && puntosDeTiro(form.datos.Xinv, form.datos.Yinv) !== pts) {
+            toast(`Ese tiro está situado en zona de ${pts === 2 ? 3 : 2}: no puede ser de ${pts}. Elimínalo y regístralo de nuevo en la pista.`, "error");
+            return;
+          }
           const cambios = { datos: form.datos };
           if (ev.t === "sustitucion") {
             cambios.dorsal = form.datos.sale;

@@ -18,7 +18,7 @@ function pintar(cont) {
     h("div", { class: "inicio-cab" },
       h("div", null,
         h("h1", { text: "Pista, reloj y boxscore" }),
-        h("p", { class: "sub", text: "Anotación en directo para Segunda y Tercera FEB. Todo se guarda en el iPad; sin red." })),
+        h("p", { class: "sub", text: "Anotación en directo para Segunda y Tercera FEB. Todo se guarda en este dispositivo; sin red." })),
       h("div", { class: "inicio-acciones" },
         botonImportar(cont),
         botonExportar(cont),
@@ -27,7 +27,7 @@ function pintar(cont) {
     app.grupos.length ? seccionGrupos(cont) : null,
     seccionPartidos(cont),
     h("p", { class: "nota-pie" },
-      "Los datos viven solo en este iPad. El botón Exportar solo genera el .db de los partidos finalizados.",
+      "Los datos viven solo en este dispositivo. El botón Exportar solo genera el .db de los partidos finalizados.",
       h("br"),
       "Formato admitido: FEBstats-plantillas.json (Mac: Datos → Llevar equipos y jugadores a Directo)."),
   ));
@@ -91,7 +91,7 @@ async function exportarPartido(s, cont) {
 function tarjetaImportar(cont) {
   const zona = h("div", { class: "drop", tabindex: 0, onclick: () => cont.querySelector("input[type=file]")?.click() },
     h("div", { class: "drop-icono" }, icono("importar")),
-    h("strong", { text: "Arrastra aquí FEBstats-iPad.json" }),
+    h("strong", { text: "Arrastra aquí FEBstats-plantillas.json" }),
     h("span", { text: "o pulsa para elegirlo. También puedes importar varias divisiones." }));
   zona.addEventListener("dragover", (e) => { e.preventDefault(); zona.classList.add("encima"); });
   zona.addEventListener("dragleave", () => zona.classList.remove("encima"));
