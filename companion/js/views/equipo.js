@@ -104,11 +104,12 @@ const cols = (...k) => k.map(colM);
 if (conImagenes) {
   COLS_CL.general.push(...cols("reb", "ast", "per", "rec", "val"));
   COLS_CL.ataque.push(...cols("oer", "der"));
+  const i = COLS_CL.ataque.findIndex((c) => c.key === "pos"); COLS_CL.ataque[i] = { ...colM("pos"), key: "pos_pj" }; // en la app, posesiones por partido (como Comparar y Dispersión), no el total
   COLS_CL.tiro = [...LEAD, ...cols("t2a", "t2i", "t2p", "t3a", "t3i", "t3p", "tla", "tli", "tlp", "tcp", "efg", "ts", "ppt2", "ppt3"), colNum("ppt", "PPT", f2), colNum("pct_t3", "% T3", fpct)];
   COLS_CL.rebote = [...LEAD, ...GRUPOS_METRICAS.find(([k]) => k === "rebote")[2].map((m) => colM(m.key))];
   COLS_CL.balon = [...LEAD, ...GRUPOS_METRICAS.find(([k]) => k === "balon")[2].map((m) => colM(m.key))];
 }
-const TABS_CL = [["general", "General"], ["ataque", "Ataque y defensa"], ["tiro", "Tiro"], ...(conImagenes ? [["rebote", "Rebote"], ["balon", "Balón y defensa"], ["dispersion", "Dispersión"]] : []), ["radar", "Radar"], ["info", "Qué significa"], ...(conImagenes ? [["comparar", "Comparar"]] : [])];
+const TABS_CL = [["general", "General"], ["ataque", "Ataque y defensa"], ["tiro", "Tiro"], ...(conImagenes ? [["rebote", "Rebote"], ["balon", "Balón y defensa"], ["dispersion", "Dispersión"]] : []), ["radar", "Radar"], ...(conImagenes ? [["comparar", "Comparar"]] : []), ["info", "Qué significa"]]; // «Qué significa» va siempre la última
 const ORDENES = { general: ["orden", "clasificacion"], ataque: ["ordenAD", "ataque_defensa"], tiro: ["ordenTiro", "tiro"], rebote: ["ordenRB", "rebote"], balon: ["ordenBL", "balon"] };
 
 function panelDispersion(foco, rerender) {
@@ -133,7 +134,7 @@ function panelClasificacion(f, foco, rerender) {
   // En una categoría con varios grupos cada grupo tiene su propia clasificación: con un equipo en foco se muestra la de su grupo; sin él, todas con una columna «Grupo».
   const enCat = !!S.completo?.es_categoria && !D.ambito_grupo, gFoco = foco ? grupoDeEquipo(foco) : "";
   const extra = conImagenes ? metricasEquipos(D) : null;
-  const filas = (enCat && foco ? D.clasificacion.filter((c) => c.grupo === gFoco) : D.clasificacion).map((c) => ({ ...extra?.get(c.equipo), ...c }));
+  const filas = (enCat && foco ? D.clasificacion.filter((c) => c.grupo === gFoco) : D.clasificacion).map((c) => ({ ...extra?.get(c.equipo), ...c, pos_pj: extra?.get(c.equipo)?.pos }));
   const base = D.no_oficial ? COLS_CL[V.tabCl].filter((c) => c.key !== "posicion" && c.key !== "ptos") : COLS_CL[V.tabCl]; // partidos de Directo: no hay puestos ni puntos de clasificación
   const cols_ = enCat && !foco ? [{ key: "grupo", label: "Grupo" }, ...base] : base;
   const ordenOK = cols_.some((c) => c.key === orden.col) ? orden : { col: "pg", dir: -1 }; // sin la columna «#» (partidos de Directo) se ordena por victorias
@@ -193,18 +194,32 @@ function panelRadar(foco, rerender) {
   return cont;
 }
 
+// Explica cada pestaña. Las métricas de la app salen del mismo catálogo que las tablas, así no se quedan atrasadas.
 function explicacionEquipo() {
   const li = (a, b) => h("li", null, h("strong", { text: a }), " — " + b);
-  return h("div", { class: "explica" }, h("h2", { text: "Qué significan estas métricas" }),
-    h("p", null, "Contar solo puntos engaña: un equipo que juega rápido anota más sin ser mejor. Por eso se normaliza por ", h("strong", { text: "posesiones" }), " (cada vez que un equipo tiene el balón hasta que lo pierde o tira)."),
-    h("ul", null,
-      li("Posesiones", AYUDA.pos.replace(/^Posesiones: /, "tiros de campo + 0,44 × tiros libres + pérdidas − rebotes ofensivos (el rebote ofensivo no cuenta: la posesión continúa).")),
-      li("Ritmo", "posesiones por partido. Alto = partidos rápidos."),
-      li("Ataque / Defensa", "puntos anotados / recibidos por cada 100 posesiones. Mejor ataque = más alto; mejor defensa = más bajo. Neto = ataque − defensa."),
-      li("PPT2 / PPT3 / PPT", "puntos por tiro de 2, por triple y por tiro de campo. Un 40 % en triples (1,20) rinde más que un 55 % en T2 (1,10): con porcentajes no se pueden comparar, con puntos por tiro sí."),
-      li("% T3", "peso del triple en el ataque del equipo."),
-      li("TS%", "eficiencia total contando tiros libres.")),
-    h("p", { class: "claro", text: "Radar: cada eje se coloca entre el peor (centro) y el mejor (borde) equipo del grupo, así ejes con unidades distintas son comparables. La defensa se invierte: borde = pocos puntos encajados." }));
+  const parte = (titulo, texto, ...items) => [h("h3", { text: titulo }), texto ? h("p", { text: texto }) : null, items.length ? h("ul", null, items) : null];
+  const catalogo = (clave) => GRUPOS_METRICAS.find(([k]) => k === clave)[2].map((m) => li(m.label, m.ayuda));
+  return h("div", { class: "explica" }, h("h2", { text: "Qué significa cada cosa" }),
+    h("p", null, "Contar solo puntos engaña: un equipo que juega rápido anota más sin ser mejor. Por eso se normaliza por ", h("strong", { text: "posesiones" }), ": tiros de campo + 0,44 × tiros libres + pérdidas − rebotes ofensivos (el rebote ofensivo no cuenta: la posesión continúa)."),
+    ...parte("Arriba de la página", "Con un equipo filtrado: sus tarjetas de resumen, la racha (V victoria, D derrota; pulsa una para filtrar ese partido), la lista de resultados y la progresión partido a partido. Las tablas de estas pestañas son siempre de la temporada: el filtro Partido no las cambia.",
+      li("Concentración de anotación (Gini)", "0 % = todos anotan lo mismo; cuanto más alto, más depende el equipo de pocos anotadores.")),
+    ...parte("General", `La clasificación se ordena como la de la FEB: victorias y, a igualdad, diferencia de puntos.${conImagenes ? " Rebotes, asistencias, pérdidas, recuperaciones y valoración son medias por partido." : ""}`,
+      li("Pts", AYUDA.ptos), li("PJ / PG / PP", "partidos jugados, ganados y perdidos."), li("PF / PC / +/-", "puntos a favor, en contra y diferencia, en total."), li("PF/PJ y PC/PJ", "las medias por partido."), li("Gini", "concentración de anotación.")),
+    ...parte("Ataque y defensa", "",
+      conImagenes ? li("Pos/PJ", "posesiones propias del equipo por partido.") : li("Pos", "posesiones totales de la temporada."), li("Ritmo", `posesiones por partido, media de las de los dos equipos. Alto = partidos rápidos; no es ni bueno ni malo.${conImagenes ? " Si Pos/PJ es mayor que Ritmo, el equipo juega más posesiones estimadas que sus rivales." : ""}`),
+      li("Ataque / Defensa", "puntos anotados / recibidos por cada 100 posesiones. Mejor ataque = más alto; mejor defensa = más bajo."), li("Neto", "ataque − defensa."),
+      conImagenes ? li("OER / DER", "lo mismo que Ataque y Defensa, pero por una sola posesión: un Ataque de 105 es un OER de 1,05. Solo cuentan los partidos con el acta de los dos equipos.") : null),
+    ...parte("Tiro", conImagenes ? "Anotados e intentados son medias por partido; los porcentajes, de toda la temporada." : "",
+      ...(conImagenes ? catalogo("tiro") : [li("PPT2 / PPT3", "puntos por tiro de 2 y por triple."), li("TS%", AYUDA.ts_pct)]),
+      li("PPT", "puntos por tiro de campo (T2 y triples juntos). Un 40 % en triples (1,20) rinde más que un 55 % en tiros de 2 (1,10): con porcentajes no se pueden comparar, con puntos por tiro sí."), conImagenes ? null : li("% T3", AYUDA.pct_t3)),
+    ...(conImagenes ? [
+      ...parte("Rebote", "El % de rebote mide los rebotes capturados de los que había en juego, así no depende de cuántos tiros se fallen.", ...catalogo("rebote")),
+      ...parte("Balón y defensa", "", ...catalogo("balon")),
+      ...parte("Dispersión", "Cada equipo es su escudo. Eliges qué métrica va en cada eje (por defecto DER en horizontal y OER en vertical). Las líneas discontinuas son la media de los equipos y forman cuatro cuadrantes; con DER y OER, arriba a la izquierda están los que mejor atacan y defienden. Pasa el ratón (o toca) para ver los valores; pulsa un escudo para filtrar ese equipo."),
+    ] : []),
+    ...parte("Radar", "Cada eje (ritmo, ataque, defensa, PPT2, PPT3 y TS%) va del peor equipo (centro) al mejor (borde), así se pueden comparar métricas con unidades distintas. En defensa se invierte: borde = pocos puntos encajados. En ritmo, el borde es solo el más rápido. Se compara con otro equipo o con la media."),
+    ...(conImagenes ? parte("Comparar", "De 2 a 4 equipos, métrica a métrica, en medias por partido. En verde y negrita, el mejor de los comparados. Junto a cada valor, su puesto en la liga: 1º es el mejor (en pérdidas, faltas o lo que se concede, el valor más bajo); donde no hay un «mejor», como en posesiones o intentos, 1º es el más alto. El color marca el tercio alto y el bajo. Además de las métricas anteriores incluye estas:",
+      ...catalogo("general"), ...catalogo("rival")) : []));
 }
 
 function progresion(f, foco) {

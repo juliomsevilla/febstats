@@ -18,7 +18,7 @@ export const AYUDA = {
   tc_pct: "Porcentaje de acierto en tiros de campo (T2 + T3)", t2_pct: "Porcentaje de acierto en tiros de 2",
   t3_pct: "Porcentaje de acierto en triples", tl_pct: "Porcentaje de acierto en tiros libres",
   tiros_campo: "Tiros de campo intentados en la temporada (mínimo 30 para entrar en el ranking)",
-  produccion_40: "Producción por 40 minutos: aportación estadística estimada a un partido completo",
+  produccion_40: "Producción por 40 minutos: valoración FEB ajustada a 40 minutos jugados",
   zone_entropy: "Entropía zonal: reparto de sus tiros entre zonas de la pista (0 = siempre la misma zona, 1 = reparto uniforme)",
   versatilidad_espacial: "Versatilidad espacial: variedad de zonas desde las que anota",
   indice_final: "Índice de Versatilidad (0-100): combina producción por 40 min, acierto (TS%) y versatilidad espacial, por percentiles",
@@ -41,7 +41,7 @@ export const AYUDA = {
   abs_tc: "% de los tiros de campo del equipo que lanza el jugador",
   rol: "Cruce uso × eficiencia (mín. 30 tiros de campo): Referente = mucho uso y eficiente; Punto débil = mucho uso y poco eficiente; Infrautilizado = poco uso y eficiente",
   spread: "Spread: % de celdas de 1 m² de la pista desde las que ha tirado al menos una vez",
-  range: "Range: % de celdas de 1 m² donde su su promedio de puntos por tiro es efectivo (> 1)",
+  range: "Range: % de celdas de 1 m² donde su promedio de puntos por tiro es efectivo (> 1)",
 };
 
 // Descripción de cada tarjeta (KPI), mostrada al pasar el ratón. Clave = etiqueta; las que empiezan por "Parciales" se resuelven aparte.

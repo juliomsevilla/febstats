@@ -202,20 +202,33 @@ function panelStats(f, foco, rerender, norm) {
 }
 
 function explicacion() {
+  const li = (a, b) => h("li", null, h("strong", { text: a }), " — " + b);
+  const parte = (titulo, texto, ...items) => [h("h3", { text: titulo }), texto ? h("p", { text: texto }) : null, items.length ? h("ul", null, items) : null];
   return h("div", { class: "explica" },
-    h("h2", { text: "Qué significan el Índice de Versatilidad y el Perfil" }),
-    h("p", null, h("strong", { text: "Índice de Versatilidad" }), " (0-100) combina tres bloques, cada uno comparado contra el resto de jugadores del grupo (percentil: 100 = el mejor del grupo en ese aspecto, 50 = justo en la media):"),
-    h("ul", null,
-      h("li", null, h("strong", { text: "Producción (40 %)" }), " — la valoración de la FEB (rebotes, asistencias, robos, tapones… resumidos en un número) ajustada «por 40 minutos jugados», para no penalizar a quien juega menos."),
-      h("li", null, h("strong", { text: "Eficiencia (30 %)" }), " — el TS% (puntos entre intentos, contando el tiro libre con menos peso que uno de campo, porque se tira sin oposición). Es más justo que el simple % de acierto."),
-      h("li", null, h("strong", { text: "Versatilidad espacial (30 %)" }), " — se calcula con los tiros de campo acertados de la temporada. La media cancha se divide en 9 zonas y combina cuántas zonas distintas toca el jugador (", h("code", { text: "entropía zonal" }), ": 0 si todo viene de una zona, 1 si se reparte por igual entre las 9) y cuánto se extienden esos aciertos alrededor de su punto medio de anotación.")),
-    h("p", null, "Jugadores con menos de 30 tiros de campo en la temporada se marcan como ", h("strong", { text: "muestra insuficiente" }), " y quedan fuera del ranking: con tan pocos intentos, en qué zonas cayeron es casi aleatorio."),
-    h("p", null, h("strong", { text: "Perfil de juego" }), " agrupa a los jugadores del grupo en 4 perfiles automáticos según sus estadísticas por 40 minutos, comparadas contra el resto del grupo. La etiqueta de cada grupo es la estadística en la que más se distancia de la media, no una descripción hecha a mano: dos jugadores distintos pueden caer en el mismo perfil si comparten ese rasgo dominante:"),
-    h("ul", null, ...[["Anotador", "puntos"], ["Reboteador", "rebotes totales"], ["Organizador", "asistencias"], ["Recuperador", "robos (recuperaciones)"], ["Taponador", "tapones a favor"]].map(([a, b]) => h("li", null, h("strong", { text: a }), ` — destaca en ${b} por 40 minutos.`))),
-    h("p", null, h("strong", { text: "Posesión y reparto" }), ": ", h("strong", { text: "Uso" }), " es el % de las posesiones del equipo que acaba el jugador mientras está en pista (20 % = lo normal con 5 en pista); ", h("strong", { text: "Pts/pos" }), " son los puntos que saca de cada posesión que usa; ", h("strong", { text: "% T2/T3/TC eq." }), " es la parte de los tiros del equipo que lanza él; ", h("strong", { text: "PPT" }), " son los puntos por tiro (2 × %T2, 3 × %T3), comparables entre T2 y T3."),
-    h("ul", null, h("li", null, h("strong", { text: "Referente" }), " — mucho uso (≥ 20 %) y más puntos por posesión que la media del grupo."), h("li", null, h("strong", { text: "Punto débil" }), " — mucho uso pero por debajo de la media: gasta posesiones sin sacarles rendimiento."), h("li", null, h("strong", { text: "Infrautilizado" }), " — poco uso pero eficiente: candidato a tener más balón.")),
-    h("p", null, h("strong", { text: "Radar" }), ": compara a un jugador con la media del grupo o con otro jugador en puntos, rebotes, asistencias y robos por 40 minutos, TS%, uso y puntos por posesión. Cada eje va del peor (0) al mejor (1) entre los jugadores con más minutos."),
-    h("p", { class: "claro", text: "Jugadores con menos de 150 minutos en la temporada no se agrupan (columna vacía): con tan poco tiempo jugado, sus ratios por 40 minutos son poco fiables." }));
+    h("h2", { text: "Qué significa cada cosa" }),
+    h("p", { text: "«El grupo» es lo que estás viendo: un grupo o, si eliges toda la categoría, la categoría entera. Al filtrar un jugador, Resumen pasa a mostrar sus partidos; al filtrar un partido, su acta. Pulsa un jugador para filtrarlo." }),
+    ...parte("Resumen", "Totales de la temporada, salvo Pts/PJ (media por partido).",
+      li("PJ, Min, Pts", "partidos, minutos y puntos."), li("Reb, Ast, Rec, Per", "rebotes, asistencias, recuperaciones y pérdidas."), li("Val", AYUDA.valoracion),
+      li("TC% / T2% / T3% / TL%", "acierto en tiros de campo, de 2, triples y libres."), li("TS%", "true shooting: puntos / (2 × (tiros de campo + 0,44 × tiros libres))."),
+      li("Uso (USG%)", "porcentaje de las posesiones del equipo que acaba el jugador mientras está en pista: 100 × ((TC + 0,44 × TL + pérdidas) × minutos del equipo / 5) / (minutos del jugador × (TC + 0,44 × TL + pérdidas del equipo)). Lo normal, con 5 en pista, es 20 %."),
+      li("Índice y Perfil", "se explican más abajo.")),
+    ...parte("Un partido o un jugador filtrado", "En el acta y en la lista partido a partido, T2, T3 y TL son anotados/intentados, TS% y Uso se calculan solo con ese partido y +/- es la diferencia de puntos del equipo con el jugador en pista."),
+    ...parte("Tiro", "",
+      li("TC", "tiros de campo intentados."), li("PPT2 / PPT3 / PPT", "puntos por tiro de 2, por triple y por tiro de campo: permiten comparar tiros de distinto valor."), li("Pts/min", AYUDA.ppm)),
+    ...parte("Posesión y reparto", "",
+      li("Pos", AYUDA.pos_usadas), li("Uso", AYUDA.uso_pct), li("Pts/pos", AYUDA.pp_pos), li("% T2 / T3 / TC eq.", "parte de los tiros de su equipo que lanza él (sin ajustar por minutos)."),
+      li("Rol", "solo con 30 o más tiros de campo en la temporada."), li("Referente", "uso del 20 % o más y más puntos por posesión que la media del grupo."),
+      li("Punto débil", "uso del 20 % o más pero por debajo de la media: gasta posesiones sin sacarles rendimiento."), li("Infrautilizado", "poco uso pero eficiente: candidato a tener más balón.")),
+    ...parte("Uso vs eficiencia", "Gráfico de los jugadores con 30 o más tiros de campo: uso en horizontal, puntos por posesión en vertical y tamaño según los minutos. Las líneas marcan el 20 % de uso y la media de puntos por posesión de todo el grupo, aunque filtres un equipo. Quien queda con poco uso y poca eficiencia aparece como «Secundario»."),
+    ...parte("Radar", "Compara a un jugador con otro o con la media en puntos, rebotes, asistencias y robos por 40 minutos, TS%, uso y puntos por posesión. Cada eje va del valor más bajo (centro) al más alto (borde) entre los jugadores con 150 minutos o más (o con más de la mitad de los minutos habituales, si se ha jugado poco). Más uso no significa ser mejor: léelo junto a los puntos por posesión."),
+    ...parte("Índice de Versatilidad (0-100)", "Combina tres bloques, cada uno comparado por percentil con el resto de jugadores del grupo (100 = el mejor, 50 = en la media):",
+      li("Producción (40 %)", "la valoración de la FEB por 40 minutos (columna Producción/40), para no penalizar a quien juega menos."),
+      li("Eficiencia (30 %)", "el TS%."),
+      li("Versatilidad espacial (30 %)", "con los tiros de campo acertados: la media pista se divide en 9 zonas y combina en cuántas anota (entropía zonal: 0 = todo desde una, 1 = repartido por igual) y cuánto se extienden sus aciertos alrededor de su punto medio.")),
+    h("p", { text: "Con menos de 30 tiros de campo en la temporada se marca como muestra insuficiente y queda fuera del ranking («—»)." }),
+    ...parte("Perfil de juego", "Agrupa automáticamente a los jugadores en 4 grupos según sus estadísticas por 40 minutos. La etiqueta es la estadística en la que su grupo más destaca, así que dos grupos pueden compartir nombre y no tienen por qué aparecer todas:",
+      ...[["Anotador", "puntos"], ["Reboteador", "rebotes totales"], ["Organizador", "asistencias"], ["Recuperador", "recuperaciones"], ["Taponador", "tapones a favor"]].map(([a, b]) => li(a, `destaca en ${b}.`))),
+    h("p", { class: "claro", text: "Con menos de 150 minutos en la temporada no se asigna perfil: sus cifras por 40 minutos son poco fiables." }));
 }
 
 export function fichaJugador(j) {
