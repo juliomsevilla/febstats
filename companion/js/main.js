@@ -16,11 +16,12 @@ import { vistaPlaybook } from "./views/jugadas.js";
 import { chipRelacionado } from "./views/relacionado.js";
 import { contextoActual } from "./views/vinculo.js";
 import { activarExportacion } from "./exportar-auto.js";
+import { cargarImagenes } from "./imagenes.js";
 
 // Vistas de datos (estadísticas); el resto del menú son herramientas de trabajo.
 const ESTADISTICAS = ["consulta", "equipo", "jugadores", "partidos", "tiros"];
 const VISTAS = [
-  ["equipo", "Equipo", vistaEquipo], ["jugadores", "Jugadores", vistaJugadores],
+  ["equipo", enEscritorio ? "Equipos" : "Equipo", vistaEquipo], ["jugadores", "Jugadores", vistaJugadores],
   ["partidos", "Partidos", vistaPartidos], ["tiros", "Mapas", vistaTiros],
 ];
 if (enEscritorio) {
@@ -174,6 +175,7 @@ async function render() {
   }
 }
 activarExportacion();
+cargarImagenes();
 // Aviso persistente (solo app del Mac): carpeta de datos no disponible, datos de una versión más nueva, configuración recuperada…
 if (MODO === "nativo") invoke("estado_datos").then((d) => {
   if (!d?.aviso) return;

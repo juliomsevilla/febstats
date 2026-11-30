@@ -35,7 +35,7 @@ export function normalizar(d) {
       const p0 = pt(t.p0, [0, 0]), p1 = pt(t.p1, p0);
       return { id: String(t.id || uid("t")), tipo: t.tipo, ...(t.ficha && ids.has(t.ficha) ? { ficha: t.ficha } : {}), ...(t.a && ids.has(t.a) ? { a: t.a } : {}), p0, c: pt(t.c, [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]), p1, ...(t.texto ? { texto: String(t.texto) } : {}) };
     });
-    o.pasos.push({ nombre: String(p.nombre || `Paso ${i + 1}`), fichas, balon: p.balon && ids.has(p.balon) ? p.balon : null, trazos });
+    o.pasos.push({ nombre: String(p.nombre || `Paso ${i + 1}`), ...(p.nota ? { nota: String(p.nota) } : {}), fichas, balon: p.balon && ids.has(p.balon) ? p.balon : null, trazos });
   });
   return o;
 }
@@ -78,11 +78,11 @@ export function estadoEn(d, k, u) {
   const ant = d.pasos[k - 1];
   const de = ant.balon && fichas.find((f) => f.id === ant.balon), a = p.balon && fichas.find((f) => f.id === p.balon);
   let balon = null;
-  if (de && a && de.id !== a.id) { const q = suave(Math.max(0, Math.min(1, (u - 0.15) / 0.5))); balon = { x: de.x + (a.x - de.x) * q, y: de.y + (a.y - de.y) * q, vuela: q > 0 && q < 1 }; }
-  else if (a) balon = { x: a.x, y: a.y }; else if (de) balon = { x: de.x, y: de.y };
+  if (de && a && de.id !== a.id) { const q = suave(Math.max(0, Math.min(1, (u - 0.15) / 0.5))); balon = { x: de.x + (a.x - de.x) * q, y: de.y + (a.y - de.y) * q, vuela: q > 0 && q < 1, id: q <= 0 ? de.id : q >= 1 ? a.id : null }; }
+  else if (a) balon = { x: a.x, y: a.y, id: a.id }; else if (de) balon = { x: de.x, y: de.y, id: de.id };
   return { fichas, balon };
 }
-const balonDe = (p, fichas) => { const f = p.balon && fichas.find((x) => x.id === p.balon); return f ? { x: f.x, y: f.y } : null; };
+const balonDe = (p, fichas) => { const f = p.balon && fichas.find((x) => x.id === p.balon); return f ? { x: f.x, y: f.y, id: f.id } : null; };
 
 // ---------- operaciones ----------
 /** Nuevo paso a partir del último (mismas posiciones y balón, sin trazos). */
@@ -148,10 +148,14 @@ export function zonaTexto(x, y) {
 }
 const nombre = (f) => (f ? (f.tipo === "df" ? `el defensor ${f.etiqueta}` : `el ${f.etiqueta}`) : "un jugador");
 const cerca = (p, fichas, tipo, max = 1.4) => fichas.filter((f) => f.tipo === tipo && dist([f.x, f.y], p) <= max).sort((a, b) => dist([a.x, a.y], p) - dist([b.x, b.y], p))[0];
-/** «Paso 1: …» frase por acción; en el primer paso, las posiciones de partida. */
+/** «Paso 1: …» frase por acción (más la nota escrita por el entrenador); en el primer paso, las posiciones de partida. */
 export function describir(d) {
-  const L_ = [];
-  d.pasos.forEach((p, k) => {
+  const auto = textosAuto(d);
+  return d.pasos.map((p, k) => { const t = [auto[k], p.nota].filter(Boolean).join(" "); return t ? `${p.nombre}: ${t}` : ""; }).filter(Boolean).join("\n");
+}
+/** Texto predefinido (generado a partir del dibujo) de cada paso; "" si el paso no tiene nada que contar. */
+export function textosAuto(d) {
+  return d.pasos.map((p, k) => {
     const por = (id) => p.fichas.find((f) => f.id === id);
     const fr = [];
     if (k === 0) {
@@ -174,7 +178,6 @@ export function describir(d) {
     const bAnt = k > 0 ? d.pasos[k - 1].balon : null;
     if (k > 0 && p.balon && p.balon !== bAnt && !p.trazos.some((t) => t.tipo === "pase" || t.tipo === "entrega")) fr.push(`El balón pasa a ${nombre(por(p.balon))}`);
     if (k > 0) for (const f of p.fichas) { const ant = d.pasos[k - 1].fichas.find((x) => x.id === f.id); if (ant && dist([ant.x, ant.y], [f.x, f.y]) > 0.6 && !p.trazos.some((t) => t.ficha === f.id && MUEVEN.includes(t.tipo))) fr.push(`${nombre(f)} se mueve a ${zonaTexto(f.x, f.y)}`); }
-    if (fr.length) L_.push(`${p.nombre}: ${fr.map((x) => x[0].toUpperCase() + x.slice(1)).join(". ")}.`);
+    return (fr.length ? `${fr.map((x) => x[0].toUpperCase() + x.slice(1)).join(". ")}.` : "").replace(/\ba el /g, "al ").replace(/\bde el /g, "del ");
   });
-  return L_.join("\n").replace(/\ba el /g, "al ").replace(/\bde el /g, "del ");
 }

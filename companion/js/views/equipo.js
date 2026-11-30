@@ -2,13 +2,16 @@
 import { h, f0, f1, f2, fsigno, fpct, kpi, tabla, vacioMsg, minutos, fechaCorta, tabsBar, conAyuda } from "../util.js";
 import { S, ir, equipoEnFoco, partidosDeEquipo, nombreDeKey, equipoDeKey, grupoDeEquipo } from "../state.js";
 import { AYUDA } from "../ayuda.js";
-import { REGLAS } from "../reglas.js";
 import { lineChart } from "../charts/line.js";
 import { radar } from "../charts/radar.js";
 import { botonCSV, csvDatos, pngSvg, nombreArchivo } from "../export.js";
 import { icono } from "../util.js";
+import { metricasEquipos, metrica, METRICAS, GRUPOS_METRICAS } from "../metricas.js";
+import { conImagenes, nombreEquipo, foto, refEquipo, botonImagen } from "../imagenes.js";
+import { dispersionEquipos } from "../charts/equipos.js";
+import { panelComparar } from "./comparar.js";
 
-const V = { orden: { col: "posicion", dir: 1 }, ordenAD: { col: "neto", dir: -1 }, ordenTiro: { col: "ppt", dir: -1 }, tabCl: "general", radarA: "", radarB: "", ordenRes: { col: "fecha", dir: 1 }, vars: ["valoracion"] };
+const V = { ejeX: "der", ejeY: "oer", ordenRB: { col: "reb", dir: -1 }, ordenBL: { col: "ast", dir: -1 }, orden: { col: "posicion", dir: 1 }, ordenAD: { col: "neto", dir: -1 }, ordenTiro: { col: "ppt", dir: -1 }, tabCl: "general", radarA: "", radarB: "", ordenRes: { col: "fecha", dir: 1 }, vars: ["valoracion"] };
 const VARS = [
   ["valoracion", "Valoración", "#1b8a5a"], ["puntos", "Puntos", "#d9480f"], ["reb_tot", "Rebotes", "#2f6fed"],
   ["asistencias", "Asistencias", "#8a4fd9"], ["recuperaciones", "Recuperaciones", "#0aa5a0"], ["perdidas", "Pérdidas", "#c23616"],
@@ -32,8 +35,8 @@ function kpisPartido(f, foco) {
 export function vistaEquipo(root, f) {
   const foco = equipoEnFoco(f), D = S.data;
   const rerender = () => vistaEquipo(root, f);
-  root.replaceChildren(h("div", { class: "titulo" }, h("h1", { text: foco || "Visión general del grupo" }),
-    h("p", { text: foco ? "Resultados, progresión y rendimiento de la temporada" : "Clasificación y datos globales. Selecciona un equipo para ver su detalle." })));
+  root.replaceChildren(h("div", { class: "titulo" }, h("h1", null, foco && conImagenes ? foto(refEquipo(foco), "escudo grande") : null, foco || "Visión general del grupo"),
+    h("p", { text: foco ? "Resultados, progresión y rendimiento de la temporada" : "Clasificación y datos globales. Selecciona un equipo para ver su detalle." }), foco ? botonImagen(refEquipo(foco), "Cambiar escudo", rerender) : null));
   if (!D.partidos.length) { root.append(vacioMsg("Aún no hay partidos", "Extrae la temporada para ver datos aquí.")); return; }
 
   let kpis;
@@ -60,7 +63,7 @@ export function vistaEquipo(root, f) {
     const colsRes = [
           { key: "fecha", label: "Fecha", render: (r) => fechaCorta(r.fecha), csv: (r) => (r.fecha || "").slice(0, 10) },
           { key: "cond", label: "", csvLabel: "Condición", val: (r) => (r.local ? "Local" : "Visitante"), render: (r) => h("span", { class: "pill", text: r.local ? "Local" : "Visit." }) },
-          { key: "rival", label: "Rival", title: AYUDA.rival },
+          { key: "rival", label: "Rival", title: AYUDA.rival, render: (r) => nombreEquipo(r.rival) },
           { key: "resultado", label: "Res.", render: (r) => h("strong", { class: r.resultado === "V" ? "ok" : "mal", text: r.resultado }) },
           { key: "pts_propios", label: "PF", num: true, title: AYUDA.pf }, { key: "pts_rival", label: "PC", num: true, title: AYUDA.pc },
           { key: "dif", label: "Dif", num: true, val: (r) => r.pts_propios - r.pts_rival, fmt: fsigno },
@@ -83,7 +86,7 @@ export function vistaEquipo(root, f) {
 
 // Clasificación en pestañas: las columnas se reparten por temas para que ninguna tabla sea enorme.
 const LEAD = [
-  { key: "posicion", label: "#", num: true, title: AYUDA.posicion }, { key: "equipo", label: "Equipo", title: AYUDA.equipo },
+  { key: "posicion", label: "#", num: true, title: AYUDA.posicion }, { key: "equipo", label: "Equipo", title: AYUDA.equipo, render: (r) => nombreEquipo(r.equipo) },
   { key: "pj", label: "PJ", num: true, title: AYUDA.pj },
 ];
 const colNum = (key, label, fmt = f1) => ({ key, label, num: true, fmt, title: AYUDA[key] });
@@ -95,26 +98,50 @@ const COLS_CL = {
   ataque: [...LEAD, colNum("pos", "Pos", f0), colNum("ritmo", "Ritmo"), colNum("ortg", "Ataque"), colNum("drtg", "Defensa"), colNum("neto", "Neto", fsigno)],
   tiro: [...LEAD, colNum("ppt2", "PPT2", f2), colNum("ppt3", "PPT3", f2), colNum("ppt", "PPT", f2), colNum("pct_t3", "% T3", fpct), colNum("ts_pct", "TS%", fpct)],
 };
-const TABS_CL = [["general", "General"], ["ataque", "Ataque y defensa"], ["tiro", "Tiro"], ["radar", "Radar"], ["info", "Qué significa"], ["reglas", "Reglas FIBA"]];
+// App del Mac y Companion: más columnas (medias por partido calculadas del acta) y gráfico de dispersión. La web publicada no cambia.
+const colM = (k) => { const m = metrica(k); return { key: k, label: m.label, num: true, fmt: m.fmt, title: m.ayuda }; };
+const cols = (...k) => k.map(colM);
+if (conImagenes) {
+  COLS_CL.general.push(...cols("reb", "ast", "per", "rec", "val"));
+  COLS_CL.ataque.push(...cols("oer", "der"));
+  COLS_CL.tiro = [...LEAD, ...cols("t2a", "t2i", "t2p", "t3a", "t3i", "t3p", "tla", "tli", "tlp", "tcp", "efg", "ts", "ppt2", "ppt3"), colNum("ppt", "PPT", f2), colNum("pct_t3", "% T3", fpct)];
+  COLS_CL.rebote = [...LEAD, ...GRUPOS_METRICAS.find(([k]) => k === "rebote")[2].map((m) => colM(m.key))];
+  COLS_CL.balon = [...LEAD, ...GRUPOS_METRICAS.find(([k]) => k === "balon")[2].map((m) => colM(m.key))];
+}
+const TABS_CL = [["general", "General"], ["ataque", "Ataque y defensa"], ["tiro", "Tiro"], ...(conImagenes ? [["rebote", "Rebote"], ["balon", "Balón y defensa"], ["dispersion", "Dispersión"]] : []), ["radar", "Radar"], ["info", "Qué significa"], ...(conImagenes ? [["comparar", "Comparar"]] : [])];
+const ORDENES = { general: ["orden", "clasificacion"], ataque: ["ordenAD", "ataque_defensa"], tiro: ["ordenTiro", "tiro"], rebote: ["ordenRB", "rebote"], balon: ["ordenBL", "balon"] };
+
+function panelDispersion(foco, rerender) {
+  const todas = metricasEquipos(S.data), mx = metrica(V.ejeX), my = metrica(V.ejeY);
+  const equipos = [...todas].filter(([, v]) => v[mx.key] != null && v[my.key] != null).map(([equipo, v]) => ({ equipo, x: v[mx.key], y: v[my.key], sel: equipo === foco, onclick: () => ir({ f: { eq: equipo === foco ? "" : equipo, ju: "", pa: "" } }) }));
+  const sel = (id, etiqueta, clave) => h("div", { class: "campo" }, h("label", { for: id, text: etiqueta }), h("select", { id, onchange: (e) => { V[clave] = e.target.value; rerender(); } },
+    GRUPOS_METRICAS.map(([, titulo, ms]) => h("optgroup", { label: titulo }, ms.map((m) => h("option", { value: m.key, selected: m.key === V[clave] || null }, m.label))))));
+  return h("div", null, h("h2", { text: `${my.label} vs ${mx.label}` }, h("span", { class: "sub", text: "líneas discontinuas: media de los equipos; clic en un escudo para filtrarlo" })),
+    h("div", { class: "radar-ctrl" }, sel("disp-x", "Eje X", "ejeX"), sel("disp-y", "Eje Y", "ejeY")),
+    equipos.length ? dispersionEquipos({ equipos, mx, my }) : vacioMsg("Sin datos para estas variables"),
+    h("p", { class: "nota-kpi", text: "OER = puntos anotados por posesión; DER = puntos recibidos por posesión (más a la izquierda = mejor defensa). Con DER en X y OER en Y, arriba a la izquierda están los mejores." }));
+}
 
 function panelClasificacion(f, foco, rerender) {
   const D = S.data, card = h("div", { class: "card" });
   card.append(tabsBar(TABS_CL, V.tabCl, (v) => { V.tabCl = v; rerender(); }));
   if (V.tabCl === "radar") return card.append(panelRadar(foco, rerender)), card;
   if (V.tabCl === "info") return card.append(explicacionEquipo()), card;
-  if (V.tabCl === "reglas") return card.append(panelReglas()), card;
-  const [clave, orden, nombre] = V.tabCl === "ataque" ? ["ordenAD", V.ordenAD, "ataque_defensa"] : V.tabCl === "tiro" ? ["ordenTiro", V.ordenTiro, "tiro"] : ["orden", V.orden, "clasificacion"];
+  if (V.tabCl === "comparar") return card.append(panelComparar(f, rerender)), card;
+  if (V.tabCl === "dispersion") return card.append(panelDispersion(foco, rerender)), card;
+  const [clave, nombre] = ORDENES[V.tabCl], orden = V[clave];
   // En una categoría con varios grupos cada grupo tiene su propia clasificación: con un equipo en foco se muestra la de su grupo; sin él, todas con una columna «Grupo».
   const enCat = !!S.completo?.es_categoria && !D.ambito_grupo, gFoco = foco ? grupoDeEquipo(foco) : "";
-  const filas = enCat && foco ? D.clasificacion.filter((c) => c.grupo === gFoco) : D.clasificacion;
+  const extra = conImagenes ? metricasEquipos(D) : null;
+  const filas = (enCat && foco ? D.clasificacion.filter((c) => c.grupo === gFoco) : D.clasificacion).map((c) => ({ ...extra?.get(c.equipo), ...c }));
   const base = D.no_oficial ? COLS_CL[V.tabCl].filter((c) => c.key !== "posicion" && c.key !== "ptos") : COLS_CL[V.tabCl]; // partidos de Directo: no hay puestos ni puntos de clasificación
-  const cols = enCat && !foco ? [{ key: "grupo", label: "Grupo" }, ...base] : base;
-  const ordenOK = cols.some((c) => c.key === orden.col) ? orden : { col: "pg", dir: -1 }; // sin la columna «#» (partidos de Directo) se ordena por victorias
+  const cols_ = enCat && !foco ? [{ key: "grupo", label: "Grupo" }, ...base] : base;
+  const ordenOK = cols_.some((c) => c.key === orden.col) ? orden : { col: "pg", dir: -1 }; // sin la columna «#» (partidos de Directo) se ordena por victorias
   const nombreTabla = V.tabCl === "general" ? (D.no_oficial ? "Balance de partidos de Directo" : "Clasificación") : TABS_CL.find(([k]) => k === V.tabCl)[1];
   card.append(h("h2", { text: enCat && foco ? `${nombreTabla} · ${gFoco.replace(/"/g, "")}` : nombreTabla }, h("span", { class: "sub", text: "clic en un equipo para ver su detalle" }),
-    h("div", { class: "acciones" }, botonCSV({ cols, filas, orden: ordenOK, nombre: nombreArchivo(nombre, enCat && foco ? gFoco : D.grupo, D.temporada) }))),
+    h("div", { class: "acciones" }, botonCSV({ cols: cols_, filas, orden: ordenOK, nombre: nombreArchivo(nombre, enCat && foco ? gFoco : D.grupo, D.temporada) }))),
     tabla({
-      cols, filas, orden: ordenOK, onOrden: (o) => { V[clave] = o; rerender(); },
+      cols: cols_, filas, orden: ordenOK, onOrden: (o) => { V[clave] = o; rerender(); },
       claseFila: (r) => (r.equipo === foco ? "sel" : ""),
       onFila: (r) => ir({ f: { eq: r.equipo === foco ? "" : r.equipo, ju: "", pa: "" } }),
     }));
@@ -164,12 +191,6 @@ function panelRadar(foco, rerender) {
     { key: "a", label: A, num: true, fmt: null, render: celda("a") }, { key: "b", label: nomB, num: true, fmt: null, render: celda("b") }], filas, orden: { col: "eje", dir: 0 }, onOrden: () => {} }),
     h("p", { class: "nota-kpi", text: "En verde, el mejor valor de cada métrica." }));
   return cont;
-}
-
-function panelReglas() {
-  return h("div", { class: "explica" }, h("h2", { text: "Reglas FIBA 2026 que afectan a los datos" }),
-    ...REGLAS.flatMap((g) => [h("h3", { text: g.titulo }), h("ul", null, ...g.items.map((x) => h("li", { text: x })))]),
-    h("p", { class: "claro", text: "Resumen de las Reglas Oficiales de Baloncesto FIBA 2026 (vigentes desde el 1-10-2026). La competición puede aplicar su propio reglamento." }));
 }
 
 function explicacionEquipo() {

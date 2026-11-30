@@ -6,12 +6,11 @@ const L = { fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-lin
 const linea = (d, extra = {}) => s("path", { ...L, d, ...extra });
 const punta = (color = "currentColor") => s("path", { d: "M44 12 35 7v10Z", fill: color });
 const letra = (x, t, fill) => s("text", { x, y: 12.5, "text-anchor": "middle", "dominant-baseline": "central", "font-size": 12, "font-weight": 700, fill, "font-family": "system-ui,sans-serif" }, t);
-const balon = (x, y, r) => [s("circle", { cx: x, cy: y, r, fill: "#f4571d", stroke: "#7a2a08", "stroke-width": 1.2 }), s("path", { d: `M${x - r} ${y}h${2 * r}M${x} ${y - r}v${2 * r}`, stroke: "#7a2a08", "stroke-width": 0.9 })];
 const DIBUJOS = {
   mover: () => [s("path", { d: "M18 3v17l4.5-4 3 7 3.5-1.5-3-6.8h6Z", fill: "currentColor" })],
-  of: () => [s("circle", { cx: 24, cy: 12, r: 10, fill: "#2a5fd0" }), letra(24, "1", "#fff")],
-  df: () => [s("circle", { cx: 24, cy: 12, r: 9.5, fill: "#fff", stroke: "#c2332b", "stroke-width": 2 }), letra(24, "X", "#c2332b")],
-  balon: () => balon(24, 12, 8),
+  of: () => [letra(24, "1", "currentColor")],
+  df: () => [letra(24, "X1", "#8b8b92")],
+  balon: () => [s("circle", { cx: 24, cy: 12, r: 10, fill: "none", stroke: "currentColor", "stroke-width": 1.8 }), letra(24, "1", "currentColor")],
   corte: () => [linea("M4 12H37"), punta()],
   bote: () => [linea("M4 12l4-5 6 10 6-10 6 10 6-10 4 5h2"), punta()],
   pase: () => [linea("M4 12H36", { "stroke-dasharray": "6 4", "stroke-linecap": "butt" }), punta()],

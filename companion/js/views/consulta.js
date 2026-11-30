@@ -3,6 +3,11 @@
 import { h, f0, f1, fpct, fsigno, fechaCorta, vacioMsg } from "../util.js";
 import { invoke } from "../api.js";
 import { resumenZonas } from "../local.js";
+import { metricasEquipos, metrica } from "../metricas.js";
+import { foto, refEquipo, refJugador } from "../imagenes.js";
+
+const escudo = (x, c) => foto(refEquipo(x.equipo, c?.equipo_id, c?.logo), "escudo");
+const cara = (x) => foto(refJugador(x.jugador, x.equipo, x.j.jugador_id), "cara");
 
 const C = { sig: "", cargado: false, jugadores: [], equipos: [], q: "", ficha: null, favs: [] };
 try { C.favs = JSON.parse(localStorage.getItem("feb-favs") || "[]"); } catch { /* sin almacenamiento */ }
@@ -49,8 +54,8 @@ function pintar(root) {
   const abrir = (x) => { C.ficha = x; pintar(root); window.scrollTo(0, 0); };
   function tarjeta(x) {
     return x.tipo === "equipo"
-      ? h("button", { type: "button", class: "con-card", onclick: () => abrir(x) }, h("b", { text: x.equipo }), h("span", { text: `${x.etiqueta} · ${x.c.posicion}.º · ${x.c.pg}-${x.c.pp}` }))
-      : h("button", { type: "button", class: "con-card", onclick: () => abrir(x) }, h("b", { text: x.jugador }), h("span", { text: `${x.equipo} · ${x.etiqueta}` }), h("span", { class: "con-mini", text: `${f1(x.j.puntos_prom)} pts · ${f1(x.j.reb_tot_prom)} reb · ${f1(x.j.asistencias_prom)} ast` }));
+      ? h("button", { type: "button", class: "con-card", onclick: () => abrir(x) }, h("b", { class: "con-foto" }, escudo(x, x.c), x.equipo), h("span", { text: `${x.etiqueta} · ${x.c.posicion}.º · ${x.c.pg}-${x.c.pp}` }))
+      : h("button", { type: "button", class: "con-card", onclick: () => abrir(x) }, h("b", { class: "con-foto" }, cara(x), x.jugador), h("span", { text: `${x.equipo} · ${x.etiqueta}` }), h("span", { class: "con-mini", text: `${f1(x.j.puntos_prom)} pts · ${f1(x.j.reb_tot_prom)} reb · ${f1(x.j.asistencias_prom)} ast` }));
   }
   if (C.ficha) { root.replaceChildren(ficha(C.ficha, () => { C.ficha = null; pintar(root); }, abrir, root)); return; }
   root.replaceChildren(h("div", { class: "con-cab" }, h("h1", { text: "Consulta" }), entrada), res);
@@ -69,9 +74,10 @@ function ficha(x, volver, abrir, root) {
     const plantilla = (P.jugadores || []).filter((j) => j.equipo === x.equipo).sort((a, b) => b.puntos - a.puntos);
     barra.append(h("button", { type: "button", class: "btn", onclick: () => { C.favs = fav ? C.favs.filter((k) => k !== claveEq(x)) : [...C.favs, claveEq(x)]; guardarFavs(); abrir(x); } }, fav ? "★ Favorito" : "☆ Favorito"),
       h("button", { type: "button", class: "btn primario", onclick: () => preguntaIA(`Dame un informe breve del equipo ${x.equipo} (${x.etiqueta}): cómo juega, puntos fuertes y débiles, y a quién hay que vigilar.`) }, "Preguntar a la IA"));
-    return h("div", { class: "con-ficha" }, barra, h("h1", { text: x.equipo }), h("p", { class: "vid-ayuda", text: `${x.g.competicion} · ${x.etiqueta}` }),
+    return h("div", { class: "con-ficha" }, barra, h("h1", { class: "con-foto" }, foto(refEquipo(x.equipo, c.equipo_id, c.logo), "escudo grande"), x.equipo), h("p", { class: "vid-ayuda", text: `${x.g.competicion} · ${x.etiqueta}` }),
       h("div", { class: "con-kvs" }, kv("Puesto", `${c.posicion}.º`, `${c.pg}-${c.pp}`), kv("Puntos", f1(c.pf_prom), "a favor / partido"), kv("Encaja", f1(c.pc_prom), "en contra / partido"), kv("Ataque", f1(c.ortg), "pts / 100 pos"), kv("Defensa", f1(c.drtg), "pts / 100 pos"),
-        kv("Neto", fsigno(c.neto)), kv("Ritmo", f1(c.ritmo), "posesiones"), kv("T3", fpct(c.pct_t3), "de sus tiros"), kv("TS%", fpct(c.ts_pct))),
+        kv("Neto", fsigno(c.neto)), kv("Ritmo", f1(c.ritmo), "posesiones"), kv("T3", fpct(c.pct_t3), "de sus tiros"), kv("TS%", fpct(c.ts_pct)),
+        ...["reb", "reb_of", "reb_def", "ast", "per", "rec", "t2i", "t2p", "t3i", "t3p"].map((k) => { const m = metrica(k); return kv(m.label, m.fmt(metricasEquipos(P).get(x.equipo)?.[k]), m.key.endsWith("p") ? "" : "por partido"); })),
       h("h3", { class: "con-t", text: "Últimos partidos" }), h("div", { class: "con-lista" }, partidos.map((m) => { const loc = m.equipo_local === x.equipo; const [a, b] = loc ? [m.pts_local, m.pts_visitante] : [m.pts_visitante, m.pts_local];
         return h("div", { class: "con-res-p " + (a > b ? "gana" : "pierde") }, h("b", { text: a > b ? "V" : "D" }), h("span", { text: `${loc ? "vs" : "@"} ${loc ? m.equipo_visitante : m.equipo_local}` }), h("span", { text: `${a}-${b}` }), h("span", { class: "vid-ayuda", text: fechaCorta(m.fecha) })); })),
       h("h3", { class: "con-t", text: "Plantilla (por puntos)" }), h("div", { class: "con-lista" }, plantilla.map((j) => h("button", { type: "button", class: "con-card", onclick: () => abrir({ tipo: "jugador", db: x.db, jugador: j.jugador, equipo: j.equipo, etiqueta: x.etiqueta, j, P, g: x.g }) },
@@ -83,7 +89,7 @@ function ficha(x, volver, abrir, root) {
   const zonas = resumenZonas((P.tiros || []).filter((t) => t.jugador === j.jugador && t.equipo === j.equipo));
   barra.append(h("button", { type: "button", class: "btn", onclick: () => abrir(C.equipos.find((e) => e.db === x.db && e.equipo === x.equipo)) }, `Equipo: ${x.equipo}`),
     h("button", { type: "button", class: "btn primario", onclick: () => preguntaIA(`Dame una ficha breve de ${j.jugador} (${j.equipo}, ${x.etiqueta}): cómo juega, qué hace bien, qué hace mal y cómo defenderle.`) }, "Preguntar a la IA"));
-  return h("div", { class: "con-ficha" }, barra, h("h1", { text: j.jugador }), h("p", { class: "vid-ayuda", text: `${j.equipo} · ${x.etiqueta}${j.dorsal ? " · #" + j.dorsal : ""}${j.perfil ? " · " + j.perfil : ""}` }),
+  return h("div", { class: "con-ficha" }, barra, h("h1", { class: "con-foto" }, foto(refJugador(j.jugador, j.equipo, j.jugador_id), "cara enorme"), j.jugador), h("p", { class: "vid-ayuda", text: `${j.equipo} · ${x.etiqueta}${j.dorsal ? " · #" + j.dorsal : ""}${j.perfil ? " · " + j.perfil : ""}` }),
     j.rol ? h("p", null, h("span", { class: "vid-chip-s", text: j.rol })) : null,
     h("div", { class: "con-kvs" }, kv("Puntos", f1(j.puntos_prom)), kv("Rebotes", f1(j.reb_tot_prom)), kv("Asist.", f1(j.asistencias_prom)), kv("Robos", f1(j.recuperaciones_prom)), kv("Pérdidas", f1(j.perdidas_prom)), kv("Valoración", f1(j.valoracion_prom)),
       kv("T2", fpct(j.t2_pct), `${j.t2_aciertos}/${j.t2_intentos}`), kv("T3", fpct(j.t3_pct), `${j.t3_aciertos}/${j.t3_intentos}`), kv("TL", fpct(j.tl_pct), `${j.tl_aciertos}/${j.tl_intentos}`),

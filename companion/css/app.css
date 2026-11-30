@@ -671,3 +671,37 @@ a.btn { color: var(--texto); } a.btn.primario { color: #fff; } a.btn.fantasma { 
 .menu hr { border: 0; border-top: 1px solid var(--borde); margin: 4px 6px; } .menu-flecha { font-size: 10px; opacity: .6; }
 @media (pointer: coarse) { .menu button { min-height: 44px; } }
 .vbib-marcas { font-size: 12px; font-weight: 600; color: var(--suave); }
+
+/* escudos y caras */
+.foto { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; overflow: hidden; background: var(--panel-2); border-radius: 6px; vertical-align: middle; }
+.foto::before { content: attr(data-i); font-size: 9px; font-weight: 700; color: var(--suave); }
+.foto.con::before { content: none; }
+.foto.con { background: none; }
+.foto img { width: 100%; height: 100%; object-fit: contain; }
+.foto.cara { border-radius: 50%; } .foto.cara img { object-fit: cover; object-position: top; }
+.foto.grande { width: 44px; height: 44px; margin-right: 10px; } .foto.grande::before { font-size: 14px; }
+.foto.enorme { width: 96px; height: 96px; } .foto.enorme::before { font-size: 26px; }
+.con-foto { display: inline-flex; align-items: center; gap: 7px; }
+.tabla td .con-foto { min-width: 160px; }
+.foto-edit { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.ficha-foto { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+/* comparador y dispersión de equipos */
+.cmp-anadir { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.tabla.comparador { table-layout: fixed; min-width: 520px; }
+.tabla.comparador th:first-child { width: 170px; }
+.tabla.comparador thead th { padding: 8px; text-align: center; vertical-align: top; }
+.tabla.comparador tbody th { text-align: left; padding: 7px 8px; font-weight: 600; border-bottom: 1px solid var(--borde); }
+.tabla.comparador td { text-align: center; }
+.tabla.comparador .cmp-grupo th { background: var(--panel-2); color: var(--acento-texto); text-transform: uppercase; font-size: 11.5px; letter-spacing: .04em; }
+.cmp-cab { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.cmp-cab select { width: 100%; min-width: 0; } .cmp-cab small { color: var(--suave); }
+.cmp-cab .foto.grande { margin: 0; width: 56px; height: 56px; }
+.cmp-v { display: inline-block; min-width: 54px; font-variant-numeric: tabular-nums; }
+.cmp-p { display: inline-block; min-width: 44px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--borde); font-size: 11px; color: var(--suave); }
+.cmp-p.alto { color: var(--ok); border-color: var(--ok); } .cmp-p.bajo { color: var(--mal); border-color: var(--mal); }
+.disp-eq .eq-punto:focus-visible { outline: 2px solid var(--acento-texto); }
+.partido .eq .con-foto { min-width: 0; text-align: left; }
+.con-card .con-foto, h1.con-foto { display: flex; }
+.jg-nota { width: 100%; resize: vertical; }
+.jg-panel-c .campo { margin-bottom: 10px; }
+.nt-form .jg-chk input { width: 16px; height: 16px; flex: none; margin: 0; padding: 0; accent-color: var(--acento-texto); } .nt-form .jg-chk { align-items: flex-start; gap: 8px; font-size: 13.5px; cursor: pointer; }

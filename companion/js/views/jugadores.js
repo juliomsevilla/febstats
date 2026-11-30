@@ -6,6 +6,8 @@ import { mapaCancha } from "./tiros.js";
 import { scatter } from "../charts/scatter.js";
 import { radar } from "../charts/radar.js";
 import { botonCSV, nombreArchivo } from "../export.js";
+import { avanzadasFila } from "../metricas.js";
+import { conImagenes, nombreJugador, nombreEquipo, foto, refJugador, botonImagen } from "../imagenes.js";
 
 const J = { orden: { col: "puntos", dir: -1 }, ordenIdx: { col: "indice_final", dir: -1 }, ordenPJ: { col: "fecha", dir: 1 }, ordenBox: { col: "puntos", dir: -1 }, ordenTiro: { col: "ppt", dir: -1 }, ordenUso: { col: "uso_pct", dir: -1 }, radarA: "", radarB: "", q: "", tab: "temporada" };
 const T = (key, label, extra = {}) => ({ key, label, title: AYUDA[key], ...extra });
@@ -14,33 +16,36 @@ const celdaIdx = (r) => (idx100(r) == null ? h("span", { class: "pill", title: "
   : h("span", { class: "idx" }, h("b", { text: f1(idx100(r)) }), h("span", { class: "barra" }, h("i", { style: { width: idx100(r) + "%" } }))));
 const perfil = (r) => (r.perfil ? h("span", { class: "pill", text: r.perfil }) : "—");
 
+const ts100 = (r) => (r.ts_pct == null ? null : r.ts_pct * 100);
 const COLS_TEMP = [
-  T("jugador", "Jugador", { render: (r) => h("strong", { text: r.jugador }) }), T("equipo", "Equipo"), T("dorsal", "#", { sec: true, num: true, val: (r) => parseInt(r.dorsal, 10) || 0, fmt: null, render: (r) => r.dorsal ?? "—" }),
+  T("jugador", "Jugador", { render: nombreJugador }), T("equipo", "Equipo", { render: (r) => nombreEquipo(r.equipo, r) }), T("dorsal", "#", { sec: true, num: true, val: (r) => parseInt(r.dorsal, 10) || 0, fmt: null, render: (r) => r.dorsal ?? "—" }),
   T("partidos", "PJ", { num: true }), T("minutos_total", "Min", { sec: true, num: true, fmt: f0 }), T("puntos", "Pts", { sec: true, num: true, fmt: f0 }), T("puntos_prom", "Pts/PJ", { num: true, fmt: f1 }),
   T("reb_tot", "Reb", { num: true }), T("asistencias", "Ast", { num: true }), T("recuperaciones", "Rec", { sec: true, num: true }), T("perdidas", "Per", { sec: true, num: true }), T("valoracion", "Val", { num: true }),
   T("tc_pct", "TC%", { num: true, fmt: fpct }), T("t2_pct", "T2%", { sec: true, num: true, fmt: fpct }), T("t3_pct", "T3%", { num: true, fmt: fpct }), T("tl_pct", "TL%", { num: true, fmt: fpct }),
+  T("ts_pct", "TS%", { num: true, val: ts100, fmt: fpct }), T("uso_pct", "Uso", { num: true, fmt: fpct }),
   T("indice_final", "Índice", { num: true, val: idx100, render: celdaIdx, title: AYUDA.indice_final }), T("perfil", "Perfil", { render: perfil }),
 ];
 const COLS_IDX = [
-  T("jugador", "Jugador", { render: (r) => h("strong", { text: r.jugador }) }), T("equipo", "Equipo"), T("dorsal", "#", { sec: true, num: true, val: (r) => parseInt(r.dorsal, 10) || 0, render: (r) => r.dorsal ?? "—" }), T("partidos", "PJ", { num: true }),
+  T("jugador", "Jugador", { render: nombreJugador }), T("equipo", "Equipo", { render: (r) => nombreEquipo(r.equipo, r) }), T("dorsal", "#", { sec: true, num: true, val: (r) => parseInt(r.dorsal, 10) || 0, render: (r) => r.dorsal ?? "—" }), T("partidos", "PJ", { num: true }),
   T("tiros_campo", "TC (temporada)", { num: true }), T("produccion_40", "Producción/40", { num: true, fmt: f1 }), T("zone_entropy", "Entropía zonal", { num: true, fmt: f2 }),
   T("versatilidad_espacial", "Versatilidad espacial", { num: true, fmt: f2 }), T("indice_final", "Índice de Versatilidad", { num: true, val: idx100, render: celdaIdx }), T("perfil", "Perfil", { render: perfil }),
 ];
 const ROL_COLOR = { "Referente": "var(--ok)", "Punto débil": "var(--mal)", "Infrautilizado": "var(--azul)" };
 const celdaRol = (r) => (r.rol ? h("span", { class: "pill", style: { color: ROL_COLOR[r.rol], borderColor: ROL_COLOR[r.rol] }, text: r.rol }) : "—");
-const IDENT = [T("jugador", "Jugador", { render: (r) => h("strong", { text: r.jugador }) }), T("equipo", "Equipo"), T("partidos", "PJ", { num: true })];
-const ts100 = (r) => (r.ts_pct == null ? null : r.ts_pct * 100);
+const IDENT = [T("jugador", "Jugador", { render: nombreJugador }), T("equipo", "Equipo", { render: (r) => nombreEquipo(r.equipo, r) }), T("partidos", "PJ", { num: true })];
 const COLS_TIRO = [...IDENT, T("tiros_campo", "TC", { num: true, title: AYUDA.tiros_campo }), T("tc_pct", "TC%", { num: true, fmt: fpct }), T("t2_pct", "T2%", { num: true, fmt: fpct }), T("t3_pct", "T3%", { num: true, fmt: fpct }),
   T("ts_pct", "TS%", { num: true, val: ts100, fmt: fpct }), T("ppt2", "PPT2", { num: true, fmt: f2 }), T("ppt3", "PPT3", { num: true, fmt: f2 }), T("ppt", "PPT", { num: true, fmt: f2 }), T("ppm", "Pts/min", { num: true, fmt: f2 })];
 const COLS_USO = [...IDENT, T("minutos_total", "Min", { num: true, fmt: f0 }), T("pos_usadas", "Pos", { num: true, fmt: f0 }), T("uso_pct", "Uso", { num: true, fmt: fpct }), T("pp_pos", "Pts/pos", { num: true, fmt: f2 }),
   T("abs_t2", "% T2 eq.", { num: true, fmt: fpct }), T("abs_t3", "% T3 eq.", { num: true, fmt: fpct }), T("abs_tc", "% TC eq.", { num: true, fmt: fpct }), T("rol", "Rol", { render: celdaRol })];
 const fr = (a, i) => `${a}/${i}`;
 const COLS_BOX = [
-  T("jugador", "Jugador", { render: (r) => h("strong", { text: r.jugador }) }), T("equipo", "Equipo"), T("minutos", "Min", { num: true }), T("puntos", "Pts", { num: true }), T("reb_tot", "Reb", { num: true }),
+  T("jugador", "Jugador", { render: nombreJugador }), T("equipo", "Equipo", { render: (r) => nombreEquipo(r.equipo, r) }), T("minutos", "Min", { num: true }), T("puntos", "Pts", { num: true }), T("reb_tot", "Reb", { num: true }),
   T("asistencias", "Ast", { num: true }), T("recuperaciones", "Rec", { num: true }), T("perdidas", "Per", { num: true }), T("valoracion", "Val", { num: true }), T("mas_menos", "+/-", { num: true }),
   T("t2", "T2", { par: ["t2_aciertos", "t2_intentos"], num: true, val: (r) => r.t2_aciertos, render: (r) => fr(r.t2_aciertos, r.t2_intentos) }), T("t3", "T3", { par: ["t3_aciertos", "t3_intentos"], num: true, val: (r) => r.t3_aciertos, render: (r) => fr(r.t3_aciertos, r.t3_intentos) }),
   T("tl", "TL", { par: ["tl_aciertos", "tl_intentos"], num: true, val: (r) => r.tl_aciertos, render: (r) => fr(r.tl_aciertos, r.tl_intentos) }),
+  { key: "ts_partido", label: "TS%", num: true, fmt: fpct, title: AYUDA.ts_pct }, { key: "uso_partido", label: "Uso", num: true, fmt: fpct, title: AYUDA.uso_pct },
 ];
+const conAvanzadas = (r) => ({ ...r, ...avanzadasFila(S.data, r) });
 
 /** Columnas de las pestañas de jugadores, reutilizadas por Scouting (mismas filas: jugador de temporada con sus métricas). */
 export const COLS_JUGADOR = { temporada: COLS_TEMP, tiro: COLS_TIRO, uso: COLS_USO, indice: COLS_IDX };
@@ -171,20 +176,20 @@ function panelStats(f, foco, rerender, norm) {
     const riv = p ? (p.equipo_local === eq ? p.equipo_visitante : p.equipo_local) : "";
     if (!l) return vacioMsg("Este jugador no disputó este partido.");
     const c = [["Minutos", l.minutos], ["Puntos", l.puntos], ["Rebotes", l.reb_tot], ["Asistencias", l.asistencias], ["Recuperaciones", l.recuperaciones], ["Pérdidas", l.perdidas],
-      ["T2", fr(l.t2_aciertos, l.t2_intentos)], ["T3", fr(l.t3_aciertos, l.t3_intentos)], ["TL", fr(l.tl_aciertos, l.tl_intentos)], ["Valoración", l.valoracion], ["+/-", l.mas_menos]];
-    return h("div", null, h("h2", { text: `${nom} (${eq}) — vs ${riv}` }), h("div", { class: "kpis" }, c.map(([a, b]) => kpi(a, b))));
+      ["T2", fr(l.t2_aciertos, l.t2_intentos)], ["T3", fr(l.t3_aciertos, l.t3_intentos)], ["TL", fr(l.tl_aciertos, l.tl_intentos)], ["Valoración", l.valoracion], ["+/-", l.mas_menos], ["TS%", fpct(avanzadasFila(D, l).ts_partido)], ["Uso", fpct(avanzadasFila(D, l).uso_partido)]];
+    return h("div", null, h("h2", null, conImagenes ? foto(refJugador(nom, eq), "cara grande") : null, `${nom} (${eq}) — vs ${riv}`), h("div", { class: "kpis" }, c.map(([a, b]) => kpi(a, b))));
   }
   if (f.ju) { // un jugador: partido a partido
     const nom = nombreDeKey(f.ju), eq = equipoDeKey(f.ju), pe = partidosDeEquipo(eq);
-    const filas = D.partidosJugador.filter((r) => r.jugador === nom && r.equipo === eq).map((r) => { const p = pe.find((x) => x.partido_id === r.partido_id); return { ...r, rival: p?.rival || r.partido_id, fecha: p?.fecha || "", resultado: p?.resultado || "" }; });
+    const filas = D.partidosJugador.filter((r) => r.jugador === nom && r.equipo === eq).map((r) => { const p = pe.find((x) => x.partido_id === r.partido_id); return { ...conAvanzadas(r), rival: p?.rival || r.partido_id, fecha: p?.fecha || "", resultado: p?.resultado || "" }; });
     const cols = [T("fecha", "Fecha", { val: (r) => r.fecha, render: (r) => fechaCorta(r.fecha) }), T("rival", "Rival"), T("resultado", "Res."), ...COLS_BOX.slice(2)];
-    return h("div", null, h("h2", { text: `${nom} (${eq}) — partido a partido` }, h("div", { class: "acciones" }, h("button", { type: "button", class: "btn", onclick: () => fichaJugador(D.jugadores.find((j) => jugadorKey(j.jugador, j.equipo) === f.ju)) }, "Ver ficha"),
+    return h("div", null, h("h2", null, conImagenes ? foto(refJugador(nom, eq), "cara grande") : null, `${nom} (${eq}) — partido a partido`, h("div", { class: "acciones" }, botonImagen(refJugador(nom, eq), "Cambiar foto", rerender), h("button", { type: "button", class: "btn", onclick: () => fichaJugador(D.jugadores.find((j) => jugadorKey(j.jugador, j.equipo) === f.ju)) }, "Ver ficha"),
       botonCSV({ cols, filas, orden: J.ordenPJ, nombre: nombreArchivo("partidos", nom, S.data.temporada) }))),
       tabla({ cols, filas, orden: J.ordenPJ, onOrden: (o) => { J.ordenPJ = o; rerender(); }, onFila: (r) => ir({ f: { pa: r.partido_id } }) }));
   }
   if (f.pa) { // box score de un partido
     const p = S.idx.partidos.get(f.pa);
-    const filas = D.partidosJugador.filter((r) => r.partido_id === f.pa);
+    const filas = D.partidosJugador.filter((r) => r.partido_id === f.pa).map(conAvanzadas);
     return h("div", null, h("h2", { text: `Box score — ${p ? p.equipo_local + " vs " + p.equipo_visitante : ""}` }, h("div", { class: "acciones" }, botonCSV({ cols: COLS_BOX, filas, orden: J.ordenBox, nombre: nombreArchivo("boxscore", p?.equipo_local, p?.equipo_visitante, p?.fecha?.slice(0, 10)) }))),
       tabla({ cols: COLS_BOX, filas, orden: J.ordenBox, onOrden: (o) => { J.ordenBox = o; rerender(); }, onFila: (r) => ir({ f: { ju: jugadorKey(r.jugador, r.equipo) } }) }));
   }
@@ -216,9 +221,12 @@ function explicacion() {
 export function fichaJugador(j) {
   const tiros = S.data.tiros.filter((t) => t.equipo === j.equipo && t.jugador === j.jugador), key = jugadorKey(j.jugador, j.equipo);
   const log = S.data.partidosJugador.filter((r) => r.equipo === j.equipo && r.jugador === j.jugador).map((r) => ({ ...r, p: S.idx.partidos.get(r.partido_id) })).sort((a, b) => (a.p?.fecha || "").localeCompare(b.p?.fecha || ""));
-  const cuerpo = h("div", { style: { display: "grid", gap: "16px" } },
+  const cabecera = conImagenes ? h("div", { class: "ficha-foto" }) : null;
+  const pintarFoto = () => cabecera?.replaceChildren(foto(refJugador(j.jugador, j.equipo, j.jugador_id), "cara enorme"), botonImagen(refJugador(j.jugador, j.equipo, j.jugador_id), "Cambiar foto", pintarFoto) || "");
+  pintarFoto();
+  const cuerpo = h("div", { style: { display: "grid", gap: "16px" } }, cabecera,
     h("div", { class: "kpis" }, kpi("Partidos", j.partidos), kpi("Puntos/PJ", f1(j.puntos_prom)), kpi("Rebotes/PJ", f1(j.reb_tot_prom)), kpi("Asistencias/PJ", f1(j.asistencias_prom)), kpi("TC%", fpct(j.tc_pct)),
-      kpi("Valoración/PJ", f1(j.valoracion_prom)), kpi("Índice de Versatilidad", idx100(j) == null ? "—" : f1(idx100(j)), { nota: AYUDA.indice_final }), kpi("Perfil", j.perfil || "—")),
+      kpi("Valoración/PJ", f1(j.valoracion_prom)), kpi("Índice de Versatilidad", idx100(j) == null ? "—" : f1(idx100(j)), { nota: AYUDA.indice_final }), kpi("Perfil", j.perfil || "—"), kpi("TS%", fpct(ts100(j)), { nota: AYUDA.ts_pct }), kpi("Uso (USG%)", fpct(j.uso_pct), { nota: AYUDA.uso_pct })),
     h("div", { class: "grid dos" },
       h("div", null, h("h2", { text: "Zonas de tiro", style: { fontSize: "15px", marginBottom: "10px" } }), tiros.length ? mapaCancha({ tiros, modo: "zonas", tamano: "mini" }).el : vacioMsg("Sin tiros registrados")),
       h("div", null, h("h2", { text: "Partido a partido", style: { fontSize: "15px", marginBottom: "10px" } }),

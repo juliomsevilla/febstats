@@ -5,7 +5,7 @@ import { s } from "./util.js";
 import { C, M } from "./court.js";
 import { ARO, L, ANCHO, MUEVEN, TIPOS_TRAZO, estadoEn, normalizar, nuevoPaso, borrarPaso, espejo, conPista, etiquetaLibre, uid, bezier, muestras, dist } from "./jugada-modelo.js";
 
-const COL = { suelo: "#fbf9f4", linea: "#7b7364", pintura: "#efe7d4", of: "#2a5fd0", df: "#c2332b", balon: "#f4571d", trazo: "#23232a", sel: "#f4a31d", zona: "#f4a31d", texto: "#23232a" };
+const COL = { suelo: "#fbf9f4", linea: "#7b7364", pintura: "#efe7d4", of: "#111114", df: "#8b8b92", balon: "#f4571d", trazo: "#23232a", sel: "#f4a31d", zona: "#f4a31d", texto: "#23232a" };
 const NS = "http://www.w3.org/2000/svg";
 const KY0 = C.W / 2 - C.KW / 2, KY1 = C.W / 2 + C.KW / 2;
 const CORNER_X = C.HX + Math.sqrt(C.R3 ** 2 - (C.ESQ - C.HY) ** 2);
@@ -123,18 +123,20 @@ function dibujarTrazo(orig, ids, sel) {
   else g.append(s("circle", { cx: pv(t.p0)[0], cy: pv(t.p0)[1], r: 0.9, fill: "transparent", "data-trazo": orig.id }));
   return g;
 }
-function dibujarFicha(f, sel, nombreJugador) {
+// Notación de croquis (estilo FastDraw): solo el número, negro para nuestro equipo y gris para el contrario; el círculo marca quién tiene el balón.
+function dibujarFicha(f, sel, nombreJugador, conBalon) {
   const [x, y] = pv([f.x, f.y]);
   const g = s("g", { class: "pz-ficha", "data-ficha": f.id, transform: `translate(${num(x)},${num(y)})` });
-  const of = f.tipo === "of", col = of ? COL.of : COL.df;
-  g.append(s("circle", { r: 0.68, fill: of ? col : "#fff", stroke: sel ? COL.sel : col, "stroke-width": sel ? 0.2 : 0.14 }));
-  g.append(s("text", { "text-anchor": "middle", "dominant-baseline": "central", "font-size": f.etiqueta.length > 1 ? 0.56 : 0.78, "font-weight": 700, fill: of ? "#fff" : col, "font-family": "system-ui,sans-serif", "pointer-events": "none" }, f.etiqueta));
-  if (nombreJugador) g.append(s("text", { y: 1.25, "text-anchor": "middle", "font-size": 0.5, fill: COL.texto, stroke: COL.suelo, "stroke-width": 0.14, "paint-order": "stroke", "font-family": "system-ui,sans-serif", "pointer-events": "none" }, nombreJugador));
+  const col = f.tipo === "of" ? COL.of : COL.df;
+  g.append(s("circle", { r: 0.68, fill: "transparent", stroke: conBalon ? col : "none", "stroke-width": 0.13, ...(conBalon ? { "data-balon": "1" } : {}) })); // zona de toque y, con balón, el círculo
+  if (sel) g.append(s("circle", { r: 0.84, fill: "none", stroke: COL.sel, "stroke-width": 0.14 }));
+  g.append(s("text", { "text-anchor": "middle", "dominant-baseline": "central", "font-size": f.etiqueta.length > 1 ? 0.78 : 1.0, "font-weight": 800, fill: col, stroke: COL.suelo, "stroke-width": conBalon ? 0 : 0.2, "paint-order": "stroke", "font-family": "system-ui,sans-serif", "pointer-events": "none" }, f.etiqueta));
+  if (nombreJugador) g.append(s("text", { y: 1.25, "text-anchor": "middle", "font-size": 0.5, fill: col, stroke: COL.suelo, "stroke-width": 0.14, "paint-order": "stroke", "font-family": "system-ui,sans-serif", "pointer-events": "none" }, nombreJugador));
   return g;
 }
-function dibujarBalon(b) {
-  const [x, y] = pv([b.x + 0.55, b.y + 0.55]);
-  return s("g", { class: "pz-balon", transform: `translate(${num(x)},${num(y)})` }, s("circle", { r: 0.3, fill: COL.balon, stroke: "#7a2a08", "stroke-width": 0.07 }), s("path", { d: "M-.3,0H.3M0,-.3V.3", stroke: "#7a2a08", "stroke-width": 0.045 }));
+function dibujarBalon(b) { // solo mientras el balón viaja en un pase
+  const [x, y] = pv([b.x, b.y]);
+  return s("g", { class: "pz-balon", transform: `translate(${num(x)},${num(y)})` }, s("circle", { r: 0.3, fill: COL.trazo }));
 }
 /** Dibuja un paso (o un instante de la transición) dentro del grupo `g`. */
 function dibujarPaso(g, defs, ids, d, k, st, { sel, trazos = true, jugadores = true } = {}) {
@@ -142,8 +144,8 @@ function dibujarPaso(g, defs, ids, d, k, st, { sel, trazos = true, jugadores = t
   const p = d.pasos[k];
   if (trazos) for (const t of p.trazos) g.append(dibujarTrazo(t, ids, sel === t.id));
   const nom = (f) => (jugadores && f.jugador_txt ? f.jugador_txt.split(/[ ,]+/).slice(-1)[0] : "");
-  for (const f of st.fichas) g.append(dibujarFicha(f, sel === f.id, nom(f)));
-  if (st.balon) g.append(dibujarBalon(st.balon));
+  for (const f of st.fichas) g.append(dibujarFicha(f, sel === f.id, nom(f), st.balon?.id === f.id));
+  if (st.balon && !st.balon.id) g.append(dibujarBalon(st.balon));
   if (sel) { const t = p.trazos.find((x) => x.id === sel); if (t && !["texto"].includes(t.tipo)) { const m = bezier(t.p0, t.c, t.p1, 0.5); const [x, y] = pv(m); g.append(s("circle", { cx: x, cy: y, r: 0.42, fill: COL.sel, stroke: "#fff", "stroke-width": 0.08, "data-asa": t.id, style: { cursor: "grab" } })); } }
 }
 function crearDefs() {
@@ -286,6 +288,7 @@ export function crearPizarra(host, opt = {}) {
     anadirPaso() { D = nuevoPaso(D, k); k = k + 1; sel = null; mostrar(); confirmar(); opt.alPaso && opt.alPaso(k); },
     duplicarPaso() { api.anadirPaso(); },
     borrarPaso() { if (D.pasos.length > 1) { D = borrarPaso(D, k); k = Math.min(k, D.pasos.length - 1); sel = null; mostrar(); confirmar(); opt.alPaso && opt.alPaso(k); } },
+    notaPaso(texto, fijar = false) { if (texto) paso().nota = texto; else delete paso().nota; if (fijar) confirmar(); else avisar(); },
     renombrarPaso(n) { paso().nombre = n || paso().nombre; confirmar(); },
     espejo() { D = espejo(D); sel = null; mostrar(); confirmar(); },
     cambiarPista(p) { D = conPista(D, p); montarPista(); mostrar(); confirmar(); },

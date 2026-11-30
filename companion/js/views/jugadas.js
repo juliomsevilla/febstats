@@ -5,17 +5,18 @@ import { h, dialogo, vacioMsg, menu } from "../util.js";
 import { invoke, enLocal, MODO, guardarArchivo } from "../api.js";
 import { S, paramHash } from "../state.js";
 import { crearPizarra, svgJugada, aPng } from "../pizarra.js";
-import { FORMACIONES, DEFENSAS, conFormacion, describir, normalizar, vacia } from "../jugada-modelo.js";
+import { FORMACIONES, DEFENSAS, conFormacion, describir, textosAuto, normalizar, vacia } from "../jugada-modelo.js";
 import { formulario, contextoActual, chipsDe, payloadDe, dbDe, CTX_VACIO } from "./vinculo.js";
 import { panelRelacionado, elegirDocumento } from "./relacionado.js";
 import { docsDeJugadas } from "../relaciones.js";
 import { cargarLibs, renderizar, hidratarImagenes, documentoHtml, esc } from "../mdx.js";
 import { md } from "../md.js";
 import { crearPaleta } from "./jugada-herramientas.js";
+import { fuenteImagen, refEquipo, refJugador } from "../imagenes.js";
 
 const EDITABLE = !enLocal;
-const P = { lista: [], sel: null, pz: null, entradas: new Map(), lado: true, f: { q: "", temporada: "", equipo: "", jugador: "", coleccion: "" }, ritmo: "normal", bucle: false, tab: "desc", seleccion: null, reja: false };
-try { P.lado = localStorage.getItem("jg-lado") !== "0"; P.ritmo = localStorage.getItem("jg-ritmo") || "normal"; } catch { /* sin almacenamiento */ }
+const P = { lista: [], sel: null, pz: null, entradas: new Map(), lado: true, f: { q: "", temporada: "", equipo: "", jugador: "", coleccion: "" }, ritmo: "normal", bucle: false, tab: "desc", seleccion: null, reja: false, textosAuto: true };
+try { P.lado = localStorage.getItem("jg-lado") !== "0"; P.ritmo = localStorage.getItem("jg-ritmo") || "normal"; P.textosAuto = localStorage.getItem("jg-textos") !== "0"; } catch { /* sin almacenamiento */ }
 
 let refs = {};
 const msg = (e) => (typeof e === "string" ? e : e?.message || String(e));
@@ -145,11 +146,15 @@ async function exportarPng(todos) {
   const e = entradaDe(P.sel); if (!e) return;
   try {
     if (!todos) { if (await guardarArchivo(`${nombreArchivo(e.j.titulo)} - ${e.datos.pasos[P.pz?.paso || 0].nombre}.png`, await aPng(P.pz.svgActual(), 1400))) estado("PNG exportado."); return; }
-    const n = e.datos.pasos.length, cols = Math.min(2, n), w = 900, imgs = [];
+    const n = e.datos.pasos.length, cols = Math.min(3, n), w = 700, imgs = [];
     for (let i = 0; i < n; i++) imgs.push(await new Promise(async (ok) => { const im = new Image(); im.onload = () => ok(im); im.src = await aPng(svgJugada(e.datos, i), w); }));
-    const hh = imgs[0].height, filas = Math.ceil(n / cols), c = document.createElement("canvas"); c.width = cols * w; c.height = filas * (hh + 50);
+    const auto = P.textosAuto ? textosAuto(e.datos) : [], m = document.createElement("canvas").getContext("2d"); m.font = "22px system-ui,sans-serif";
+    const partir = (t) => { const out = []; let l = ""; for (const p of String(t).split(/\s+/)) { const x = l ? `${l} ${p}` : p; if (l && m.measureText(x).width > w - 28) { out.push(l); l = p; } else l = x; } if (l) out.push(l); return out; };
+    const textos = e.datos.pasos.map((p, i) => [p.nota, auto[i]].filter(Boolean).flatMap(partir));
+    const hh = imgs[0].height, pie = Math.max(0, ...textos.map((t) => t.length)) * 28 + 10, filas = Math.ceil(n / cols), c = document.createElement("canvas"); c.width = cols * w; c.height = filas * (hh + 50 + pie);
     const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.fillStyle = "#222"; x.font = "bold 30px system-ui,sans-serif";
-    imgs.forEach((im, i) => { const cx = (i % cols) * w, cy = Math.floor(i / cols) * (hh + 50); x.drawImage(im, cx, cy + 40, w, hh); x.fillText(e.datos.pasos[i].nombre, cx + 14, cy + 30); });
+    imgs.forEach((im, i) => { const cx = (i % cols) * w, cy = Math.floor(i / cols) * (hh + 50 + pie); x.font = "bold 30px system-ui,sans-serif"; x.drawImage(im, cx, cy + 40, w, hh); x.fillText(e.datos.pasos[i].nombre, cx + 14, cy + 30);
+      x.font = "22px system-ui,sans-serif"; textos[i].forEach((t, j) => x.fillText(t, cx + 14, cy + hh + 68 + j * 28)); });
     if (await guardarArchivo(`${nombreArchivo(e.j.titulo)} - todos los pasos.png`, c.toDataURL("image/png"))) estado("PNG exportado.");
   } catch (x) { errorDlg(x); }
 }
@@ -162,33 +167,43 @@ async function importarJson(fichero) {
   } catch (x) { errorDlg("El archivo no es una jugada válida: " + msg(x)); }
 }
 const hojaVisibles = () => hoja(P.lista.filter(pasa), "Playbook");
-/** Hoja HTML de una o varias jugadas (un paso por viñeta, pasos en texto y descripción): para imprimir y para PDF. */
-async function hojaHtml(js, titulo) {
+/** Escudo del equipo y caras de los jugadores asignados a fichas, incrustados (data URL) en la cabecera de la hoja. */
+async function cabeceraHoja(j, d) {
+  const img = async (ref, clase) => { const src = await fuenteImagen(ref).catch(() => null); return src ? `<img class="${clase}" src="${esc(src)}" alt="" onerror="this.remove()">` : ""; };
+  const escudo = j.equipo_txt ? await img(refEquipo(j.equipo_txt, j.equipo), "hj-escudo") : "";
+  const asignados = new Map(); for (const p of d.pasos) for (const f of p.fichas) if (f.jugador) asignados.set(f.id, f);
+  const caras = await Promise.all([...asignados.values()].map(async (f) => `<li>${await img(refJugador(f.jugador_txt, j.equipo_txt, f.jugador), "hj-cara")}<span><b${f.tipo === "df" ? ' class="rival"' : ""}>${esc(f.etiqueta)}</b> ${esc(f.jugador_txt || "")}</span></li>`));
+  return `<header class="hj-cab">${escudo}<div><h1>${esc(j.titulo)}</h1><p class="hj-v">${esc(chipsDe(ctxDe(j)).join(" · "))}${j.coleccion ? ` · ${esc(j.coleccion)}` : ""}</p></div></header>${caras.length ? `<ul class="hj-jug">${caras.join("")}</ul>` : ""}`;
+}
+/** Hoja HTML de una o varias jugadas, tres croquis por fila. Debajo de cada uno, la nota escrita (siempre) y el texto predefinido (opcional). */
+async function hojaHtml(js, titulo, conAuto) {
   let libs = false; const trozos = [];
   for (const j of js) {
     let d; try { d = normalizar(JSON.parse(j.datos)); } catch { continue; }
-    const svgs = d.pasos.map((p, i) => `<figure><div class="hj-img">${new XMLSerializer().serializeToString(svgJugada(d, i, { jugadores: true }))}</div><figcaption>${esc(p.nombre)}</figcaption></figure>`).join("");
+    const auto = conAuto ? textosAuto(d) : [];
+    const svgs = d.pasos.map((p, i) => `<figure><div class="hj-img">${new XMLSerializer().serializeToString(svgJugada(d, i, { jugadores: true }))}</div><figcaption><b>${esc(p.nombre)}</b>${p.nota ? `<p class="hj-nota">${esc(p.nota)}</p>` : ""}${auto[i] ? `<p class="hj-auto">${esc(auto[i])}</p>` : ""}</figcaption></figure>`).join("");
     let desc = ""; if (j.descripcion) { try { if (!libs) { await cargarLibs(); libs = true; } const tmp = document.createElement("div"); tmp.innerHTML = renderizar(j.descripcion); desc = tmp.innerHTML; } catch { desc = `<p>${esc(j.descripcion)}</p>`; } }
-    trozos.push(`<section class="hj"><h1>${esc(j.titulo)}</h1><p class="hj-v">${esc(chipsDe(ctxDe(j)).join(" · "))}${j.coleccion ? ` · ${esc(j.coleccion)}` : ""}</p><div class="hj-pasos">${svgs}</div><pre class="hj-t">${esc(describir(d))}</pre>${desc}</section>`);
+    trozos.push(`<section class="hj">${await cabeceraHoja(j, d)}<div class="hj-pasos">${svgs}</div>${desc}</section>`);
   }
   return trozos.join("");
 }
-const CSS_HOJA = `.hj{break-inside:avoid;margin:0 0 18px;padding-bottom:10px;border-bottom:1px solid #ddd}.hj h1{font:700 20px system-ui,sans-serif;margin:0}.hj-v{font:12px system-ui,sans-serif;color:#666;margin:2px 0 8px}
-.hj-pasos{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.hj-pasos figure{margin:0}.hj-img svg{width:100%;height:auto;display:block;border:1px solid #ddd}.hj-pasos figcaption{font:600 11px system-ui,sans-serif;color:#444}
-.hj-t{white-space:pre-wrap;font:12px/1.5 system-ui,sans-serif;margin:8px 0 0}@page{size:A4;margin:14mm}`;
+const CSS_HOJA = `.hj{margin:0 0 18px;padding-bottom:10px;border-bottom:1px solid #ddd}.hj-cab{display:flex;align-items:center;gap:10px;margin-bottom:8px;break-after:avoid}.hj h1{font:700 20px system-ui,sans-serif;margin:0}.hj-v{font:12px system-ui,sans-serif;color:#666;margin:2px 0 0}
+.hj img.hj-escudo{width:48px;height:48px;object-fit:contain}.hj-jug{display:flex;flex-wrap:wrap;gap:6px 14px;list-style:none;padding:0;margin:0 0 8px;font:12px system-ui,sans-serif}.hj-jug li{display:flex;align-items:center;gap:6px}.hj img.hj-cara{width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:top;margin:0}.hj-jug .rival{color:#8b8b92}
+.hj-pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}.hj-pasos figure{margin:0;break-inside:avoid}.hj-img svg{width:100%;height:auto;display:block;border:1px solid #ddd}.hj-pasos figcaption{font:11px/1.35 system-ui,sans-serif;color:#222;margin-top:3px}.hj-pasos figcaption p{margin:2px 0 0;white-space:pre-wrap}.hj-auto{color:#666}@page{size:A4;margin:12mm}`;
 async function hoja(js, titulo) {
   if (!js.length) return;
-  const cuerpo = await hojaHtml(js, titulo);
-  const d = dialogo("Hoja del playbook", h("div", { class: "nt-form" }, h("p", { text: `${js.length} jugada${js.length === 1 ? "" : "s"} con sus pasos, el texto de cada paso y la descripción.` }),
+  const casilla = h("input", { type: "checkbox", checked: P.textosAuto || null, onchange: (ev) => { P.textosAuto = ev.target.checked; try { localStorage.setItem("jg-textos", P.textosAuto ? "1" : "0"); } catch { /* ignorar */ } } });
+  const d = dialogo("Hoja del playbook", h("div", { class: "nt-form" }, h("p", { text: `${js.length} jugada${js.length === 1 ? "" : "s"}, tres croquis por fila. Tus notas de cada paso y la descripción se incluyen siempre que estén escritas.` }),
+    h("label", { class: "jg-chk" }, casilla, " Incluir también los textos predefinidos (generados a partir del dibujo)"),
     h("div", { class: "nt-acciones" },
       h("button", { type: "button", class: "btn", disabled: MODO === "nativo" ? null : true, title: MODO === "nativo" ? "" : "Solo en la app del Mac: aquí usa Imprimir → Guardar como PDF", onclick: async () => {
         const T = window.__TAURI__; const ruta = await T.dialog.save({ defaultPath: `${nombreArchivo(titulo || "Playbook")}.pdf`, filters: [{ name: "PDF", extensions: ["pdf"] }] }); if (!ruta) return; d.close();
-        try { estado("Generando PDF…"); await invoke("notas_pdf", { html: documentoHtml(titulo || "Playbook", cuerpo).replace("</style>", CSS_HOJA + "</style>"), ruta }); estado("PDF exportado."); } catch (x) { errorDlg(x); }
+        try { estado("Generando PDF…"); const cuerpo = await hojaHtml(js, titulo, P.textosAuto); await invoke("notas_pdf", { html: documentoHtml(titulo || "Playbook", cuerpo).replace("</style>", CSS_HOJA + "</style>"), ruta }); estado("PDF exportado."); } catch (x) { errorDlg(x); }
       } }, "Guardar PDF"),
       h("button", { type: "button", class: "btn primario", onclick: async () => {
-        d.close(); let raiz = document.getElementById("print-root"); if (!raiz) { raiz = h("div", { id: "print-root" }); document.body.append(raiz); }
-        raiz.replaceChildren(h("style", { text: CSS_HOJA }), h("div", { class: "mdx", innerHTML: "" })); raiz.lastChild.innerHTML = cuerpo; document.body.classList.add("nt-imprimiendo");
-        await new Promise((r) => setTimeout(r, 150)); try { if (MODO === "nativo") await invoke("notas_imprimir"); else window.print(); } catch (x) { errorDlg(x); }
+        d.close(); try { const cuerpo = await hojaHtml(js, titulo, P.textosAuto); let raiz = document.getElementById("print-root"); if (!raiz) { raiz = h("div", { id: "print-root" }); document.body.append(raiz); }
+          raiz.replaceChildren(h("style", { text: CSS_HOJA }), h("div", { class: "mdx", innerHTML: "" })); raiz.lastChild.innerHTML = cuerpo; document.body.classList.add("nt-imprimiendo");
+          await Promise.all([...raiz.querySelectorAll("img")].map((i) => i.decode().catch(() => {}))); await new Promise((r) => setTimeout(r, 150)); if (MODO === "nativo") await invoke("notas_imprimir"); else window.print(); } catch (x) { errorDlg(x); }
       } }, "Imprimir"))));
 }
 
@@ -228,6 +243,11 @@ async function pintarPanel() {
     const enlazar = EDITABLE ? h("div", { class: "jg-fila" }, h("button", { type: "button", class: "btn", onclick: async () => { const m = await elegirDocumento({ tipos: ["nota", "jugada"], excluir: { tipo: "jugada", id: String(e.j.id) } }); if (m) { const i = ta.selectionStart ?? ta.value.length; ta.setRangeText(m, i, ta.selectionEnd ?? i, "end"); ta.dispatchEvent(new Event("input")); ta.focus(); } } }, "🔗 Enlazar nota o jugada"),
       h("button", { type: "button", class: "btn fantasma", onclick: ver }, "Vista previa")) : null;
     cuerpo.append(...[EDITABLE ? ta : null, enlazar, prev].filter(Boolean));
+    const pasoAct = P.pz?.datos.pasos[P.pz.paso];
+    if (pasoAct && (EDITABLE || pasoAct.nota)) {
+      const nota = h("textarea", { class: "jg-nota", rows: 3, placeholder: "Tu texto para este paso: sale debajo de su croquis al exportar.", disabled: EDITABLE ? null : true, oninput: (ev) => P.pz.notaPaso(ev.target.value), onchange: (ev) => P.pz.notaPaso(ev.target.value, true) }); nota.value = pasoAct.nota || "";
+      cuerpo.prepend(h("div", { class: "campo" }, h("label", { text: `Texto de «${pasoAct.nombre}»` }), nota));
+    }
     if (!EDITABLE) ver();
     cuerpo.append(h("details", { class: "jg-texto" }, h("summary", { text: "Pasos en texto (lo que lee el asistente)" }), h("pre", { text: describir(e.datos) || "(la jugada aún no tiene pasos)" })));
   } else if (P.tab === "rel") {
@@ -302,7 +322,7 @@ function pintarMain() {
       h("datalist", { id: "jg-colecciones" }, unicos("coleccion").map((c) => h("option", { value: c })))),
     barra,
     h("div", { class: "jg-trabajo" + (herr ? "" : " visor") }, herr?.paleta, h("div", { class: "jg-centro" }, herr?.ayuda, lienzo, refs.pasos), refs.panel)].filter(Boolean));
-  P.pz = crearPizarra(lienzo, { datos: e.datos, editable: EDITABLE, pedirTexto, alAviso: herr?.aviso, alPaso: () => { pintarPasos(); pintarDeshacer(); }, alTerminar: () => pintarPasos(),
+  P.pz = crearPizarra(lienzo, { datos: e.datos, editable: EDITABLE, pedirTexto, alAviso: herr?.aviso, alPaso: () => { pintarPasos(); pintarDeshacer(); if (P.tab === "desc" && !P.pz?.reproduciendo) pintarPanel(); }, alTerminar: () => pintarPasos(),
     alSeleccionar: (s0) => { P.seleccion = s0; if (s0 && EDITABLE) { P.tab = "ficha"; } pintarPanel(); },
     alCambiar: (datos) => { e.datos = datos; programar(e); pintarDeshacer(); pintarPasos(); if (P.tab === "desc") { const det = refs.panel?.querySelector(".jg-texto pre"); if (det) det.textContent = describir(datos); } } });
   P.pz.reja(P.reja);

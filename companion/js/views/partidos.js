@@ -3,6 +3,7 @@ import { h, f0, tabla, vacioMsg, dialogo, fechaCorta, fpct } from "../util.js";
 import { S, ir, equipoEnFoco } from "../state.js";
 import { conVideo, invoke } from "../api.js";
 import { AYUDA } from "../ayuda.js";
+import { nombreEquipo, nombreJugador } from "../imagenes.js";
 
 export function vistaPartidos(root, f) {
   const foco = equipoEnFoco(f);
@@ -16,8 +17,8 @@ export function vistaPartidos(root, f) {
     if (d !== dia) { dia = d; root.append(h("div", { class: "dia", text: fechaCorta(d) })); grid = h("div", { class: "partidos" }); root.append(grid); }
     const gl = p.pts_local > p.pts_visitante;
     grid.append(h("button", { type: "button", class: "partido", "data-pid": p.partido_id, onclick: () => boxscore(p) },
-      h("div", { class: "eq " + (gl ? "gana" : "") }, h("span", { text: p.equipo_local }), h("span", { text: p.pts_local })),
-      h("div", { class: "eq " + (!gl ? "gana" : "") }, h("span", { text: p.equipo_visitante }), h("span", { text: p.pts_visitante })),
+      h("div", { class: "eq " + (gl ? "gana" : "") }, nombreEquipo(p.equipo_local), h("span", { text: p.pts_local })),
+      h("div", { class: "eq " + (!gl ? "gana" : "") }, nombreEquipo(p.equipo_visitante), h("span", { text: p.pts_visitante })),
       h("div", { class: "parc", text: `Parciales: ${(p.parciales_local || []).map((x, i) => `${x}-${(p.parciales_visitante || [])[i]}`).join(" · ")}` })));
   }
   marcarVideos(root).catch(() => {});
@@ -39,7 +40,7 @@ async function marcarVideos(root) {
 
 const COLS = [
   { key: "dorsal", label: "#", num: true, val: (r) => parseInt(r.dorsal, 10) || 0 },
-  { key: "jugador", label: "Jugador" }, { key: "minutos", label: "Min", num: true },
+  { key: "jugador", label: "Jugador", render: nombreJugador }, { key: "minutos", label: "Min", num: true },
   { key: "puntos", label: "Pts", num: true },
   { key: "tc", label: "TC", num: true, val: (r) => r.tc_intentos, render: (r) => `${r.tc_aciertos}/${r.tc_intentos}` },
   { key: "t3", label: "T3", num: true, val: (r) => r.t3_intentos, render: (r) => `${r.t3_aciertos}/${r.t3_intentos}` },
@@ -51,7 +52,7 @@ const COLS = [
 ];
 
 function boxscore(p) {
-  const bloque = (eq, pts) => h("div", null, h("h2", { text: `${eq} · ${pts}`, style: { fontSize: "15px", marginBottom: "8px" } }),
+  const bloque = (eq, pts) => h("div", null, h("h2", { style: { fontSize: "15px", marginBottom: "8px" } }, nombreEquipo(eq), ` · ${pts}`),
     tabla({ cols: COLS, filas: S.data.partidosJugador.filter((r) => r.partido_id === p.partido_id && r.equipo === eq), orden: { col: "puntos", dir: -1 }, onOrden: () => {}, claseFila: (r) => (r.faltas_cometidas >= 5 ? "fila-excl" : ""), vacioTxt: "Sin boxscore" }));
   const cuerpo = h("div", { style: { display: "grid", gap: "20px" } }, bloque(p.equipo_local, p.pts_local), bloque(p.equipo_visitante, p.pts_visitante),
     h("div", null, h("button", { type: "button", class: "btn primario", onclick: () => { document.getElementById("dlg").close(); ir({ view: "tiros", f: { pa: p.partido_id } }); } }, "Ver mapa de tiros de este partido")));

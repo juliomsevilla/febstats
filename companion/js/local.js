@@ -15,7 +15,7 @@ let _db, _motor;
 function abrir() {
   return (_db ||= new Promise((res, rej) => {
     if (!window.indexedDB) return rej(new Error("sin IndexedDB"));
-    const r = indexedDB.open("febstats", 3);
+    const r = indexedDB.open("febstats", 4);
     r.onupgradeneeded = () => {
       const d = r.result;
       if (!d.objectStoreNames.contains("grupos")) d.createObjectStore("grupos", { keyPath: "db" });
@@ -24,6 +24,7 @@ function abrir() {
       if (!d.objectStoreNames.contains("jugadas")) d.createObjectStore("jugadas", { keyPath: "id" }); // jugadas del Playbook (solo lectura en el iPad)
       if (!d.objectStoreNames.contains("notas")) d.createObjectStore("notas", { keyPath: "id" });        // notas (solo lectura)
       if (!d.objectStoreNames.contains("imagenes")) d.createObjectStore("imagenes", { keyPath: "nombre" }); // imágenes de las notas, si el paquete las incluye
+      if (!d.objectStoreNames.contains("fotos")) d.createObjectStore("fotos", { keyPath: "clave" });     // escudos y caras añadidos en el Mac
     };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error("bloqueado"));
   }));
@@ -37,7 +38,7 @@ async function tx(store, modo, f) {
     t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
   });
 }
-const CLAVE = { grupos: "db", chats: "id", mensajes: "id", jugadas: "id", notas: "id", imagenes: "nombre" };
+const CLAVE = { grupos: "db", chats: "id", mensajes: "id", jugadas: "id", notas: "id", imagenes: "nombre", fotos: "clave" };
 const memoria = {}; // último recurso si ni localStorage está disponible: se pierde al cerrar
 const lsLeer = (s) => { try { return JSON.parse(localStorage.getItem(`feb-${s}`) || "null") || memoria[s] || { next: 1, filas: {} }; } catch { return memoria[s] || { next: 1, filas: {} }; } };
 const lsGuardar = (s, o) => { memoria[s] = o; try { localStorage.setItem(`feb-${s}`, JSON.stringify(o)); } catch { /* solo en memoria */ } };
@@ -52,8 +53,8 @@ async function todos(s) { return (await usaIDB()) ? tx(s, "readonly", (o) => o.g
 async function porChat(id) { return (await usaIDB()) ? tx("mensajes", "readonly", (o) => o.index("chat").getAll(id)) : Object.values(lsLeer("mensajes").filas).filter((m) => m.chat_id === id); }
 
 // ---------- datos incluidos en el propio archivo (versión de un solo archivo .html generada por la app del Mac) ----------
-let embebidos = [], jugadasEmbebidas = [], notasEmbebidas = [], imagenesEmbebidas = [];
-try { const t = document.getElementById("feb-paquete")?.textContent?.trim(); if (t && !t.startsWith("__")) { const j = JSON.parse(t); embebidos = (j.grupos || []).map((g) => ({ ...g, payload: g.payload })); jugadasEmbebidas = j.jugadas || []; notasEmbebidas = j.notas || []; imagenesEmbebidas = j.imagenes || []; } } catch { /* sin datos incluidos */ }
+let embebidos = [], jugadasEmbebidas = [], notasEmbebidas = [], imagenesEmbebidas = [], fotosEmbebidas = [];
+try { const t = document.getElementById("feb-paquete")?.textContent?.trim(); if (t && !t.startsWith("__")) { const j = JSON.parse(t); embebidos = (j.grupos || []).map((g) => ({ ...g, payload: g.payload })); jugadasEmbebidas = j.jugadas || []; notasEmbebidas = j.notas || []; imagenesEmbebidas = j.imagenes || []; fotosEmbebidas = j.fotos || []; } } catch { /* sin datos incluidos */ }
 
 // ---------- eventos (equivale a los eventos de Tauri) ----------
 const oyentes = {};
@@ -81,6 +82,8 @@ export async function importarPaquetes(archivos) {
     for (const x of await todos("notas")) await del("notas", x.id); for (const x of j.notas) await put("notas", x);
     for (const x of await todos("imagenes")) await del("imagenes", x.nombre); for (const x of j.imagenes || []) await put("imagenes", x);
     nombres.push(`${j.notas.length} nota(s)${(j.imagenes || []).length ? ` y ${j.imagenes.length} imagen(es)` : " (sin imágenes)"}`); } }
+  // escudos y caras añadidos en el Mac: sustituyen a los que hubiera
+  for (const f of archivos) { let j; try { j = JSON.parse(await f.text()); } catch { continue; } if (Array.isArray(j.fotos)) { for (const x of await todos("fotos")) await del("fotos", x.clave); for (const x of j.fotos) await put("fotos", x); } }
   try { await navigator.storage?.persist?.(); } catch { /* ignorar */ }
   return nombres;
 }
@@ -421,6 +424,7 @@ const ordenes = {
   ping: async () => ({ local: true }),
   listar_grupos: listarGrupos,
   listar_jugadas: listarJugadas,
+  listar_fotos: async () => { const m = new Map(fotosEmbebidas.map((x) => [x.clave, x])); for (const x of await todos("fotos")) m.set(x.clave, x); return [...m.values()]; },
   notas_listar: async () => (await notasTodas()).sort((a, b) => (b.modificada || 0) - (a.modificada || 0)).map(resumenNota),
   notas_leer: async ({ id }) => { const n = (await notasTodas()).find((x) => x.id === id); if (!n) throw "Esa nota ya no existe."; return { id: n.id, meta: metaNota(n), contenido: n.cuerpo || "", modificada: n.modificada || 0 }; },
   notas_buscar: buscarNotas,
