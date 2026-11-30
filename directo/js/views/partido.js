@@ -32,6 +32,7 @@ export function vistaPartido(cont) {
     return null;
   }
 
+  const movil = document.documentElement.classList.contains("movil");
   const raiz = h("div", { class: "directo-vista" });
   cont.append(raiz);
   let ubicacion = null;              // { xinv, yinv, basket } al tocar la pista
@@ -159,6 +160,11 @@ export function vistaPartido(cont) {
       raiz.append(pantallaFinal());
       return;
     }
+    if (movil) {
+      raiz.append(pantallaMovil());
+      pedirDefensaSiFalta();
+      return;
+    }
     raiz.append(
       h("div", { class: "directo" },
         h("div", { class: "directo-cab" },
@@ -170,6 +176,65 @@ export function vistaPartido(cont) {
           ladoPanel("derecha"))),
     );
     pedirDefensaSiFalta();
+  }
+
+  // ---------------- móvil en horizontal ----------------
+
+  function pantallaMovil() {
+    const defensa = equipoDefensor(app.sesion.reloj.cuarto); // izquierda = quien defiende esa zona, como en el iPad
+    const capas = [asistencia ? tiraAsistencia() : null, rebote ? tiraRebote() : null].filter(Boolean);
+    const cancha = canchaWrap();
+    if (capas.length) cancha.append(h("div", { class: "capa-movil" }, capas));
+    return h("div", { class: "directo movil-directo" },
+      h("div", { class: "movil-cab" }, marcador(), controlesMovil()),
+      columnaMovil(defensa),
+      h("div", { class: "movil-panel" }, barraTiros(), accionesFila(), piePista()),
+      cancha,
+      columnaMovil(otroLado(defensa)));
+  }
+
+  function controlesMovil() {
+    const corriendo = app.sesion.reloj.corriendo;
+    const copia = estadoCopia();
+    return h("div", { class: "controles-movil" },
+      btn(corriendo ? "Parar" : "Iniciar", alternarReloj, { clase: "btn pequeno " + (corriendo ? "aviso" : "primario") }),
+      btn("Deshacer", async () => { const ev = await deshacer(); toast(ev ? `Anulado: ${resumenEvento(ev)}` : "No hay nada que deshacer.", ev ? "ok" : "aviso"); }, { clase: "btn pequeno" }),
+      btn(copia.vieja ? "Más ⚠" : "Más", abrirMas, { clase: "btn pequeno" + (copia.vieja ? " aviso" : ""), title: "Resto de controles y secciones" }));
+  }
+
+  // Los mismos botones del iPad más las secciones (en el móvil no cabe la cabecera).
+  function abrirMas() {
+    const panel = controles();
+    panel.append(
+      btn("Inicio", () => navegar("inicio"), { clase: "btn pequeno control", icon: "inicio" }),
+      btn("Notas", () => navegar("notas"), { clase: "btn pequeno control", icon: "notas" }));
+    const d = dialogo("Controles", panel);
+    panel.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (b && !/^[−+]/.test(b.textContent.trim())) cerrarSiSigue(d, "Controles");
+    });
+  }
+
+  // El diálogo es único: solo se cierra si la acción pulsada no ha abierto otro en él.
+  function cerrarSiSigue(d, titulo) {
+    setTimeout(() => { if (d.open && d.querySelector("h2")?.textContent === titulo) d.close(); }, 150);
+  }
+
+  function columnaMovil(lado) {
+    const on = app.proy?.oncourt[lado] || [];
+    const aviso = on.length !== 5;
+    return h("div", { class: "col-movil", style: estiloLado(lado) },
+      on.map((d) => jugadorPista(lado, d)),
+      h("button", {
+        type: "button", class: "btn pequeno banco-movil" + (aviso ? " aviso" : ""),
+        "aria-label": `Banquillo y cambios de ${equipo(lado).nombre}`, onclick: () => abrirBanquillo(lado),
+      }, aviso ? "⚠ Banco" : "Banco"));
+  }
+
+  function abrirBanquillo(lado) {
+    const cuerpo = h("div", { class: "banco-dialogo", style: estiloLado(lado) }, banquillo(lado), cuerpoTecnico(lado));
+    const d = dialogo(equipo(lado).nombre, cuerpo);
+    cuerpo.addEventListener("click", (e) => { if (e.target.closest(".jug-banco")) cerrarSiSigue(d, equipo(lado).nombre); });
   }
 
   // ---------------- marcador y controles ----------------
