@@ -177,11 +177,12 @@ export function segmentado(opciones, actual, onCambio, etiqueta) {
     h("button", { type: "button", role: "radio", "aria-checked": String(v === actual), class: v === actual ? "on" : "", onclick: () => onCambio(v) }, l)));
 }
 
-export function dialogo(titulo, cuerpo, sub = "") {
+export function dialogo(titulo, cuerpo, sub = "", acciones = []) {
   const d = document.getElementById("dlg");
   d.replaceChildren(
     h("div", { class: "dlg-head" }, h("div", null, h("h2", { text: titulo, style: { fontSize: "18px" } }), sub ? h("div", { class: "sub", style: { color: "var(--suave)" }, text: sub }) : null),
-      h("button", { type: "button", class: "btn fantasma", "aria-label": "Cerrar", onclick: () => d.close() }, icono("cerrar"))),
+      h("div", { class: "dlg-acc", style: { display: "flex", gap: "8px", alignItems: "center" } }, ...acciones.filter(Boolean),
+        h("button", { type: "button", class: "btn fantasma", "aria-label": "Cerrar", onclick: () => d.close() }, icono("cerrar")))),
     h("div", { class: "dlg-body" }, cuerpo));
   d.onclick = (e) => { if (e.target === d) d.close(); };
   d.showModal();

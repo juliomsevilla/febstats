@@ -3,6 +3,7 @@ import { h, vacioMsg, dialogo, fechaCorta } from "../util.js";
 import { invoke, elegirVideo } from "../api.js";
 import { fmt, videoEl, cargarEnlazables, pintarEnlaces } from "./video-comun.js";
 import { elegirDocumento } from "./relacionado.js";
+import { avisarMKV, necesitaConversion } from "./video-conv.js";
 import { payloadDe, textoPartido, etiquetaGrupo } from "./vinculo.js";
 
 const B = { busqueda: "", vinculando: null };
@@ -16,7 +17,10 @@ export async function vistaBiblioteca(root) {
 
   const anadir = async () => {
     const ruta = await elegirVideo(); if (!ruta) return;
-    try { await invoke("anadir_video", { ruta, titulo: null }); B.busqueda = ""; await recargar(); } catch (x) { error(x); }
+    try {
+      if (necesitaConversion({ ruta })) { avisarMKV(ruta); return; }
+      await invoke("anadir_video", { ruta, titulo: null }); B.busqueda = ""; await recargar();
+    } catch (x) { error(x); }
   };
   const borrar = (v) => {
     const d = dialogo("Eliminar vídeo", h("div", { class: "vbib-conf" },
@@ -29,7 +33,9 @@ export async function vistaBiblioteca(root) {
   const tarjeta = (v) => {
     const abrir = `#/video?v=${v.id}`;
     const previa = h("div", { class: "vbib-previa" });
+    const mkv = necesitaConversion(v);
     const pintarPrevia = () => previa.replaceChildren(v.existe === false ? h("span", { class: "vbib-sin", text: "Archivo no encontrado" })
+      : mkv ? h("span", { class: "vbib-sin", text: "MKV: conviértelo a MP4" })
       : h("button", { type: "button", class: "vbib-play", title: "Vista previa", "aria-label": `Vista previa de ${v.titulo}`, onclick: () => { const el = videoEl(v, { controls: true, autoplay: true }); previa.replaceChildren(el); } },
         v.miniatura ? h("img", { src: v.miniatura, alt: "" }) : null, h("span", { class: "vbib-tri", text: "▶" })),
       v.duracion ? h("span", { class: "vbib-dur", text: fmt(v.duracion) }) : "");
@@ -56,8 +62,11 @@ export async function vistaBiblioteca(root) {
         h("div", { class: "vbib-meta", text: `Añadido el ${fechaCorta(v.creado)}` }),
         desc, enlaces, h("div", { class: "vbib-vinculo" }, vinculo, h("span", { class: "vbib-marcas", text: `Marcas de vídeo: ${v.n_eventos}` })),
         v.existe === false ? h("div", { class: "vid-falta" }, h("span", { text: `No encuentro el archivo (${v.ruta}). Tus jugadas se conservan.` }),
-          h("button", { type: "button", class: "btn peq", onclick: async () => { const r = await elegirVideo(); if (!r) return; try { await invoke("relocalizar_video", { id: v.id, ruta: r }); await recargar(); } catch (x) { error(x); } } }, "Localizar archivo…")) : null,
-        h("div", { class: "vbib-acc" }, h("a", { class: "btn primario peq", href: abrir }, "✂️ Editar jugadas"), enlazar("jugada", "🏀 Enlazar jugada"), enlazar("nota", "📝 Enlazar nota"),
+          h("button", { type: "button", class: "btn peq", onclick: async () => { const r = await elegirVideo(); if (!r) return; if (necesitaConversion({ ruta: r })) { avisarMKV(r); return; } try { await invoke("relocalizar_video", { id: v.id, ruta: r }); await recargar(); } catch (x) { error(x); } } }, "Localizar archivo…")) : null,
+        mkv && v.existe !== false ? h("div", { class: "vid-falta" }, h("span", { text: "Este MKV no se puede reproducir. Conviértelo y elige aquí la copia: tus jugadas se conservan." }),
+          h("button", { type: "button", class: "btn peq", onclick: () => avisarMKV(v.ruta) }, "Convertir…"),
+          h("button", { type: "button", class: "btn peq", onclick: async () => { const r = await elegirVideo(); if (!r) return; if (necesitaConversion({ ruta: r })) { avisarMKV(r); return; } try { await invoke("relocalizar_video", { id: v.id, ruta: r }); await invoke("actualizar_video", { id: v.id, datos: { miniatura: null } }).catch(() => {}); await recargar(); } catch (x) { error(x); } } }, "Elegir la copia…")) : null,
+        h("div", { class: "vbib-acc" }, mkv && v.existe !== false ? null : h("a", { class: "btn primario peq", href: abrir }, "✂️ Editar jugadas"), enlazar("jugada", "🏀 Enlazar jugada"), enlazar("nota", "📝 Enlazar nota"),
           h("button", { type: "button", class: "btn peq fantasma vbib-borrar", onclick: () => borrar(v) }, "Eliminar"))));
   };
 
@@ -71,14 +80,14 @@ export async function vistaBiblioteca(root) {
   root.replaceChildren(
     h("div", { class: "vid-cab" }, h("b", { class: "vid-h", text: "Vídeos" }), h("button", { type: "button", class: "btn primario peq", onclick: anadir }, "+ Añadir vídeo"),
       h("a", { class: "btn peq", href: "#/video?lista=1" }, "▶ Listas de reproducción"), videos.length > 3 ? buscar : null),
-    videos.length ? rejilla : vacioMsg("Sin vídeos", "Pulsa «+ Añadir vídeo» y elige un archivo mp4."));
+    videos.length ? rejilla : vacioMsg("Sin vídeos", "Pulsa «+ Añadir vídeo» y elige un archivo de vídeo (mp4, m4v, mov, webm o mkv)."));
   if (videos.length) pintar();
   generarMiniaturas(videos, rejilla);
 }
 
 /** Crea, de uno en uno, la vista previa y la duración de los vídeos que aún no las tienen. */
 async function generarMiniaturas(videos, rejilla) {
-  for (const v of videos.filter((x) => x.existe !== false && !x.miniatura)) {
+  for (const v of videos.filter((x) => x.existe !== false && !x.miniatura && !necesitaConversion(x))) {
     if (!rejilla.isConnected) return;
     const datos = await fotograma(v).catch(() => null);
     if (!datos) continue;

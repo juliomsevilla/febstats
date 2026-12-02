@@ -28,19 +28,37 @@ const COLS_ID = [
 ];
 const colsDe = (tab) => { const [jug, eq, ...resto] = COLS_JUGADOR[tab].filter((c) => c.key !== "dorsal"); return [jug, eq, ...COLS_ID, ...resto]; };
 
+/** Filtros activos (sin contar la búsqueda): nombre que ve el usuario y condición que debe cumplir la fila. */
+function filtrosActivos() {
+  const emin = X.edadMin === "" ? null : +X.edadMin, emax = X.edadMax === "" ? null : +X.edadMax, mmin = X.minMin === "" ? 0 : +X.minMin;
+  return [
+    X.comp && [`competición «${X.comp}»`, (r) => r.competicion === X.comp],
+    X.temp && [`temporada «${X.temp}»`, (r) => r.temporada === X.temp],
+    mmin > 0 && [`mínimo de ${mmin} minutos`, (r) => (r.minutos_total || 0) >= mmin],
+    X.perfil && [`perfil «${X.perfil}»`, (r) => r.perfil === X.perfil],
+    X.rol && [`rol «${X.rol}»`, (r) => r.rol === X.rol],
+    X.soloIndice && ["«Solo con índice»", (r) => r.indice_final != null],
+    (emin != null || emax != null) && ["edad", (r) => { const e = edadDe(r.nacimiento); return e != null && (emin == null || e >= emin) && (emax == null || e <= emax); }],
+  ].filter(Boolean);
+}
+const coincide = (r, q) => norm(`${r.jugador} ${r.equipo}`).includes(q);
+
 function filtradas() {
-  const q = norm(X.q.trim()), emin = X.edadMin === "" ? null : +X.edadMin, emax = X.edadMax === "" ? null : +X.edadMax, mmin = X.minMin === "" ? 0 : +X.minMin;
-  return X.filas.filter((r) => {
-    if (X.comp && r.competicion !== X.comp) return false;
-    if (X.temp && r.temporada !== X.temp) return false;
-    if ((r.minutos_total || 0) < mmin) return false;
-    if (X.perfil && r.perfil !== X.perfil) return false;
-    if (X.rol && r.rol !== X.rol) return false;
-    if (X.soloIndice && r.indice_final == null) return false;
-    if (emin != null || emax != null) { const e = edadDe(r.nacimiento); if (e == null || (emin != null && e < emin) || (emax != null && e > emax)) return false; }
-    if (q && !norm(`${r.jugador} ${r.equipo}`).includes(q)) return false;
-    return true;
-  });
+  const q = norm(X.q.trim()), filtros = filtrosActivos();
+  return X.filas.filter((r) => (!q || coincide(r, q)) && filtros.every(([, cumple]) => cumple(r)));
+}
+
+/** Búsqueda sin resultados: dice qué filtros ocultan a quienes sí coinciden con el texto. */
+function avisoOcultos() {
+  const q = norm(X.q.trim());
+  if (!q) return null;
+  const hallados = X.filas.filter((r) => coincide(r, q));
+  if (!hallados.length) return h("p", { class: "vid-ayuda", text: `Ningún jugador ni equipo descargado coincide con «${X.q.trim()}».` });
+  const filtros = filtrosActivos(), ver = hallados.slice(0, 5);
+  return h("div", { class: "vid-ayuda" },
+    h("p", { text: "Hay coincidencias ocultas por los filtros:" }),
+    h("ul", null, ver.map((r) => h("li", { text: `${r.jugador} (${r.equipo}, ${r.temporada}, ${f0(r.minutos_total)} min): lo oculta ${filtros.filter(([, cumple]) => !cumple(r)).map(([nombre]) => nombre).join(", ")}${X.perfil && !r.perfil ? " · aún sin perfil (se calcula desde 150 minutos)" : ""}` }))),
+    hallados.length > ver.length ? h("p", { text: `…y ${hallados.length - ver.length} más.` }) : null);
 }
 
 export async function vistaScouting(root) {
@@ -72,7 +90,8 @@ function pintar(root) {
     const ver = ord.slice(0, X.max);
     zona.replaceChildren(h("p", { class: "vid-ayuda", text: `${todas.length} jugador(es)${todas.length > ver.length ? ` · se muestran los ${ver.length} primeros del orden elegido` : ""}` }),
       tabla({ cols, filas: ver, orden, onOrden: (o) => { X.ordenes[X.tab] = o; repintarTabla(); }, onFila: (r) => { X.abierto = r; pintar(root); window.scrollTo(0, 0); }, vacioTxt: "Ningún jugador cumple los filtros" }),
-      todas.length > ver.length ? h("button", { type: "button", class: "btn", onclick: () => { X.max += 200; repintarTabla(); } }, "Mostrar más") : null);
+      ...[todas.length ? null : avisoOcultos(),
+        todas.length > ver.length ? h("button", { type: "button", class: "btn", onclick: () => { X.max += 200; repintarTabla(); } }, "Mostrar más") : null].filter(Boolean));
   }
 
   if (X.abierto) { root.replaceChildren(ficha(root)); return; }

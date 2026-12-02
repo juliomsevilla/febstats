@@ -68,7 +68,8 @@ function pintarLista() {
     sel("jg-f-t", "Temporada", f.temporada, [["", "Todas"], ...unicos("temporada").map((x) => [x, x])], (v) => { f.temporada = v; pintarLista(); }),
     sel("jg-f-e", "Equipo", f.equipo, [["", "Todos"], ...unicos("equipo_txt").map((x) => [x, x])], (v) => { f.equipo = v; pintarLista(); }),
     sel("jg-f-j", "Jugador", f.jugador, [["", "Todos"], ...unicos("jugador_txt").map((x) => [x, x])], (v) => { f.jugador = v; pintarLista(); }));
-  refs.cuenta.textContent = `${visibles.length} jugada${visibles.length === 1 ? "" : "s"}${visibles.length !== P.lista.length ? ` de ${P.lista.length}` : ""}`;
+  refs.cuenta.replaceChildren(`${visibles.length} jugada${visibles.length === 1 ? "" : "s"}${visibles.length !== P.lista.length ? ` de ${P.lista.length}` : ""} `,
+    visibles.length ? h("button", { type: "button", class: "btn fantasma jg-b", title: "Todas las jugadas de la lista (con los filtros activos) en un solo PDF", onclick: hojaVisibles }, `📄 PDF (${visibles.length})`) : "");
   const grupos = new Map();
   for (const j of visibles) { const k = j.coleccion || ""; if (!grupos.has(k)) grupos.set(k, new Map()); const sc = grupos.get(k); const sk = j.seccion || ""; if (!sc.has(sk)) sc.set(sk, []); sc.get(sk).push(j); }
   const nodos = [];
@@ -187,7 +188,7 @@ async function hojaHtml(js, titulo, conAuto) {
   }
   return trozos.join("");
 }
-const CSS_HOJA = `.hj{margin:0 0 18px;padding-bottom:10px;border-bottom:1px solid #ddd}.hj-cab{display:flex;align-items:center;gap:10px;margin-bottom:8px;break-after:avoid}.hj h1{font:700 20px system-ui,sans-serif;margin:0}.hj-v{font:12px system-ui,sans-serif;color:#666;margin:2px 0 0}
+const CSS_HOJA = `.hj{break-inside:avoid-page;margin:0 0 18px;padding-bottom:10px;border-bottom:1px solid #ddd}.hj-cab{display:flex;align-items:center;gap:10px;margin-bottom:8px;break-after:avoid}.hj h1{font:700 20px system-ui,sans-serif;margin:0}.hj-v{font:12px system-ui,sans-serif;color:#666;margin:2px 0 0}
 .hj img.hj-escudo{width:48px;height:48px;object-fit:contain}.hj-jug{display:flex;flex-wrap:wrap;gap:6px 14px;list-style:none;padding:0;margin:0 0 8px;font:12px system-ui,sans-serif}.hj-jug li{display:flex;align-items:center;gap:6px}.hj img.hj-cara{width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:top;margin:0}.hj-jug .rival{color:#8b8b92}
 .hj-pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}.hj-pasos figure{margin:0;break-inside:avoid}.hj-img svg{width:100%;height:auto;display:block;border:1px solid #ddd}.hj-pasos figcaption{font:11px/1.35 system-ui,sans-serif;color:#222;margin-top:3px}.hj-pasos figcaption p{margin:2px 0 0;white-space:pre-wrap}.hj-auto{color:#666}@page{size:A4;margin:12mm}`;
 async function hoja(js, titulo) {

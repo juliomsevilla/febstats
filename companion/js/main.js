@@ -133,6 +133,16 @@ function pintarTop(f) {
 }
 
 // ---------- enrutado ----------
+const CLAVE_FILTRO = "feb.ultimoFiltro";
+/** Último filtro general (temporada/grupo, equipo, jugador, partido) para reabrirlo al arrancar. */
+function filtroGuardado() {
+  try { const o = JSON.parse(localStorage.getItem(CLAVE_FILTRO) || "null"); return o && o.db && o.f ? o : null; } catch { return null; }
+}
+function guardarFiltro(db, f) {
+  if (window.__ventanaAux) return; // la ventana auxiliar no pisa el filtro de la principal
+  try { localStorage.setItem(CLAVE_FILTRO, JSON.stringify({ db, f })); } catch { /* sin almacenamiento: no se recuerda */ }
+}
+
 let cargando = 0;
 async function render() {
   tip.hide();
@@ -153,6 +163,9 @@ async function render() {
     let db = hash.db;
     if (!db) {
       if (!S.grupos.length) { pintarNav(hash.view, ""); $("top").replaceChildren(); main.replaceChildren(vacioMsg(enEscritorio ? "Aún no hay datos" : "No hay ninguna base de datos", enLocal ? "Importa tu archivo de datos en Ajustes → Datos." : enEscritorio ? "Ve a Ajustes → Descarga de datos para bajar los de la FEB, o importa un .db que ya tengas." : "Genera una con: python -m feb_scraper.dashboard <url> --grupo …  (archivo .db en la raíz del proyecto).")); return; }
+      const ult = filtroGuardado();
+      const nombres = new Set([...S.grupos.map((g) => g.db), ...(S.categorias || []).map((c) => c.db).filter(Boolean)]);
+      if (ult && nombres.has(ult.db)) { location.replace(hashDe({ view: hash.view, db: ult.db, f: ult.f })); return; }
       db = S.grupos.slice().sort((a, b) => b.temporada.localeCompare(a.temporada))[0].db;
       location.replace(hashDe({ view: hash.view, db, f: hash.f }));
       return;
@@ -166,6 +179,7 @@ async function render() {
     document.title = `${vista[1]} · FEBstats`;
     pintarNav(vista[0], db);
     pintarTop(f);
+    guardarFiltro(db, f);
     const cambioVista = S._previa !== vista[0];
     const pintar = () => { vista[2](main, f); if (cambioVista) window.scrollTo(0, 0); }; // al cambiar de sección se empieza arriba
     if (document.startViewTransition && cambioVista) document.startViewTransition(pintar); else pintar();

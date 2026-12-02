@@ -34,14 +34,26 @@ export async function chipRelacionado(ctx, titulo = "Relacionado") {
 }
 
 /** Diálogo para elegir una nota o jugada y devolver su mención lista para pegar en un texto: «[[Título]]» o «[[jugada:12|Título]]». */
-export function elegirDocumento({ tipos = ["nota", "jugada"], excluir } = {}) {
+export function elegirDocumento({ tipos = ["nota", "jugada"], excluir, inicial = null } = {}) {
   return new Promise(async (res) => {
     const docs = (await cargarDocs()).filter((d) => tipos.includes(d.tipo) && !(excluir && d.tipo === excluir.tipo && d.id === excluir.id));
     const q = h("input", { type: "search", placeholder: "Buscar nota o jugada…", style: { width: "100%" } }); const lista = h("div", { class: "rel-lista" });
     const plegar = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const pintar = () => { const t = plegar(q.value); const v = docs.filter((d) => !t || plegar(d.titulo).includes(t) || plegar(d.texto).includes(t)).slice(0, 60);
+    // Búsqueda progresiva (solo si se pide): primero equipo y jugador; con ellos vacíos se busca en todo.
+    const F = { equipo: inicial?.equipo || "", jugador: inicial?.jugador || "" };
+    const unicos = (k, filas) => [...new Set(filas.map((d) => d.ctx?.[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+    const selF = h("div", { class: "rel-filtros" }); 
+    const pintarFiltros = () => {
+      const eq = h("select", { "aria-label": "Equipo", onchange: (ev) => { F.equipo = ev.target.value; if (F.jugador && !docs.some((d) => d.ctx?.jugador_txt === F.jugador && (!F.equipo || d.ctx?.equipo_txt === F.equipo))) F.jugador = ""; pintarFiltros(); pintar(); } },
+        h("option", { value: "", text: "Todos los equipos" }), unicos("equipo_txt", docs).map((x) => h("option", { value: x, selected: x === F.equipo || null, text: x })));
+      const ju = h("select", { "aria-label": "Jugador", onchange: (ev) => { F.jugador = ev.target.value; pintar(); } },
+        h("option", { value: "", text: "Todos los jugadores" }), unicos("jugador_txt", docs.filter((d) => !F.equipo || d.ctx?.equipo_txt === F.equipo)).map((x) => h("option", { value: x, selected: x === F.jugador || null, text: x })));
+      selF.replaceChildren(eq, ju);
+    };
+    const pasaF = (d) => (!F.equipo || d.ctx?.equipo_txt === F.equipo) && (!F.jugador || d.ctx?.jugador_txt === F.jugador);
+    const pintar = () => { const t = plegar(q.value); const v = docs.filter((d) => pasaF(d) && (!t || plegar(d.titulo).includes(t) || plegar(d.texto).includes(t))).slice(0, 60);
       lista.replaceChildren(...(v.length ? v.map((d) => h("button", { type: "button", class: "rel-item", onclick: () => { const dup = docs.filter((x) => x.tipo === "nota" && plegar(x.titulo) === plegar(d.titulo)).length > 1;
         const m = d.tipo === "jugada" ? `[[jugada:${d.id}|${d.titulo.replace(/[\[\]|]/g, "")}]]` : `[[${dup ? `nota:${d.id}|${d.titulo.replace(/[\[\]|]/g, "")}` : d.titulo.replace(/[\[\]|]/g, "")}]]`; ok = true; dlg.close(); res(m); } }, h("span", { text: d.titulo }), h("i", { class: "rel-m", text: d.tipo === "jugada" ? "Jugada" : "Nota" }))) : [h("p", { class: "nt-vacio", text: "Nada que coincida." })])); };
-    let ok = false; const dlg = dialogo("Enlazar", h("div", { class: "rel" }, q, lista)); q.addEventListener("input", pintar); pintar(); dlg.addEventListener("close", () => { if (!ok) res(null); }, { once: true }); setTimeout(() => q.focus(), 50);
+    let ok = false; const dlg = dialogo("Enlazar", h("div", { class: "rel" }, inicial ? selF : null, q, lista)); if (inicial) pintarFiltros(); q.addEventListener("input", pintar); pintar(); dlg.addEventListener("close", () => { if (!ok) res(null); }, { once: true }); setTimeout(() => q.focus(), 50);
   });
 }

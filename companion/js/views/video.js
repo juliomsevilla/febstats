@@ -8,9 +8,19 @@ import { vistaBiblioteca } from "./video-biblioteca.js";
 import { vistaEditor } from "./video-editor.js";
 import { vistaLista } from "./video-lista.js";
 
+const CLAVE_RUTA = "feb.videoRuta";
+const recordada = () => { try { return localStorage.getItem(CLAVE_RUTA) || ""; } catch { return ""; } };
+export const recordar = (q) => { try { q ? localStorage.setItem(CLAVE_RUTA, q) : localStorage.removeItem(CLAVE_RUTA); } catch { /* sin almacenamiento */ } };
+
 export async function vistaVideo(root) {
   if (!enEscritorio) { root.replaceChildren(vacioMsg("Solo en la app de escritorio", "El análisis de vídeo necesita la versión de escritorio de FEBstats.")); return; }
   const id = paramHash("v");
+  // Al volver a «Vídeo» se reabre lo último que se estaba viendo (editor o lista); la biblioteca se pide con ?biblioteca=1.
+  if (!id && !paramHash("lista") && !paramHash("biblioteca")) {
+    const ultima = recordada();
+    if (ultima) { location.replace(`#/video?${ultima}`); return; }
+  }
+  recordar(id ? `v=${id}` : paramHash("lista") ? "lista=1" : "");
   if (id) return vistaEditor(root, id);
   if (paramHash("lista")) return vistaLista(root);
   return vistaBiblioteca(root);

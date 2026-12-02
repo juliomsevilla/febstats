@@ -302,7 +302,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .vid-tabla tr.sel td { background: var(--acento-soft); }
 .vid-tabla .vid-nota { width: 100%; }
 .vid-tabla textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; padding: 4px 6px; border: 1px solid var(--borde); border-radius: 6px; background: var(--bg); color: var(--texto); }
-.vid-juego { width: 74px; font: inherit; padding: 3px 6px; border: 1px solid var(--borde); border-radius: 6px; background: var(--bg); color: var(--texto); }
+.vid-juego { width: 96px; font: inherit; padding: 3px 6px; border: 1px solid var(--borde); border-radius: 6px; background: var(--bg); color: var(--texto); }
 .vid-t { border: 0; background: none; font-weight: 700; cursor: pointer; color: var(--texto); white-space: nowrap; }
 .vid-chip { color: #fff; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
 .vid-vacio { color: var(--suave); }
@@ -705,3 +705,16 @@ a.btn { color: var(--texto); } a.btn.primario { color: #fff; } a.btn.fantasma { 
 .jg-nota { width: 100%; resize: vertical; }
 .jg-panel-c .campo { margin-bottom: 10px; }
 .nt-form .jg-chk input { width: 16px; height: 16px; flex: none; margin: 0; padding: 0; accent-color: var(--acento-texto); } .nt-form .jg-chk { align-items: flex-start; gap: 8px; font-size: 13.5px; cursor: pointer; }
+.vid-pos-fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 3px 0; }
+.rel-filtros { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.vid-vinc-g { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; min-width: 260px; }
+.vid-vinc-g .vid-part { grid-column: 1 / -1; justify-content: flex-start; text-align: left; }
+.vid-vinc-g select { width: 100%; min-width: 0; font-size: 12px; }
+.vid-vinc-j { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.vexp { display: grid; gap: 10px; }
+.vexp-tabla { max-height: 55vh; overflow: auto; border: 1px solid var(--borde); border-radius: 8px; }
+.vexp-tabla table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.vexp-tabla th, .vexp-tabla td { padding: 4px 8px; text-align: left; vertical-align: middle; }
+.vexp-tabla input[type=text] { width: 100%; min-width: 160px; font: inherit; }
+.vexp-mini { width: 96px; height: 54px; object-fit: cover; border-radius: 4px; background: var(--borde); display: block; }
+.vid-j-stats { display: flex; gap: 2px; align-items: center; min-width: 0; } .vid-j-stats select { flex: 1; }

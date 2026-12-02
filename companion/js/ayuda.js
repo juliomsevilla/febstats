@@ -10,6 +10,8 @@ export const AYUDA = {
   dorsal: "Dorsal (número de camiseta)", partidos: "Partidos jugados",
   minutos_total: "Minutos jugados en la temporada", minutos: "Minutos jugados en el partido",
   puntos: "Puntos anotados", puntos_prom: "Puntos por partido jugado",
+  reb_of_prom: "Rebotes ofensivos por partido jugado (el total favorece a quien juega más partidos)", reb_def_prom: "Rebotes defensivos por partido jugado",
+  t2_intentos: "Tiros de 2 intentados en la temporada", t3_intentos: "Tiros de 3 intentados en la temporada", tl_intentos: "Tiros libres intentados en la temporada",
   reb_tot: "Rebotes totales (defensivos + ofensivos)", asistencias: "Asistencias: pases que acaban en canasta",
   recuperaciones: "Recuperaciones: balones robados al rival", perdidas: "Pérdidas de balón",
   valoracion: "Valoración FEB: resumen de aportación (puntos, rebotes, asistencias, robos… menos fallos y pérdidas)",

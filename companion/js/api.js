@@ -49,7 +49,7 @@ export const conVideo = modo === "nativo" || modo === "remoto"; // vídeo y capt
 export const puedeExportar = modo === "nativo" || modo === "web";     // CSV/PNG de tablas y gráficos: solo en el Mac (no en el iPad)
 export const puedeDescargar = modo === "nativo" || modo === "remoto"; // el scraper solo corre en el Mac
 export const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : modo === "local" ? llamarLocal(cmd, args) : llamarRemoto(cmd, args));
-export const urlVideo = (v) => (T ? T.core.convertFileSrc(v.ruta) : `/video/${v.id}`);
+export const urlVideo = (v) => (T ? T.core.convertFileSrc(v.ruta, "febvideo") : `/video/${v.id}`);
 
 let fuente;
 export async function escuchar(nombre, cb) {

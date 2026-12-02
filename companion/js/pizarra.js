@@ -111,7 +111,14 @@ function dibujarTrazo(orig, ids, sel) {
   if (t.tipo === "corte") g.append(s("path", { ...base, d: q, "stroke-width": 0.13, "marker-end": arrow }));
   else if (t.tipo === "bote") g.append(s("path", { ...base, d: ruta(zigzag(t)), "stroke-width": 0.1, "marker-end": arrow }));
   else if (t.tipo === "pase") g.append(s("path", { ...base, d: q, "stroke-width": 0.12, "stroke-dasharray": "0.4 0.3", "marker-end": arrow }));
-  else if (t.tipo === "entrega") g.append(s("path", { ...base, d: q, "stroke-width": 0.14, "stroke-dasharray": "0.02 0.3", "marker-end": arrow }));
+  else if (t.tipo === "entrega") { // mano a mano: trazo continuo con el símbolo ≠ en el punto medio
+    g.append(s("path", { ...base, d: q, "stroke-width": 0.12, "marker-end": arrow }));
+    const m = bezier(t.p0, t.c, t.p1, 0.5), a = bezier(t.p0, t.c, t.p1, 0.45), b = bezier(t.p0, t.c, t.p1, 0.55);
+    let dx = b[0] - a[0], dy = b[1] - a[1]; const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
+    const px = -dy, py = dx, P = (u, v) => [m[0] + dx * u + px * v, m[1] + dy * u + py * v];
+    { const c = pv(m); g.append(s("circle", { cx: c[0], cy: c[1], r: 0.55, fill: COL.suelo, stroke: "none" })); }
+    g.append(s("path", { ...base, d: ruta([P(-0.32, -0.16), P(0.32, -0.16)]) + " " + ruta([P(-0.32, 0.16), P(0.32, 0.16)]) + " " + ruta([P(-0.2, 0.4), P(0.2, -0.4)]), "stroke-width": 0.1 }));
+  }
   else if (t.tipo === "tiro") g.append(s("path", { ...base, stroke: sel ? COL.sel : COL.balon, d: q, "stroke-width": 0.14, "stroke-dasharray": "0.15 0.25", "marker-end": `url(#${ids.flechaBalon})` }));
   else if (t.tipo === "bloqueo") {
     g.append(s("path", { ...base, d: q, "stroke-width": 0.13 }));

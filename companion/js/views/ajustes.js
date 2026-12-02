@@ -3,13 +3,14 @@ import { h, tabsBar } from "../util.js";
 import { vistaDatos } from "./datos.js";
 import { panelIA } from "./ia.js";
 import { panelBotones } from "./video.js";
+import { panelConversor } from "./video-conv.js";
 import { invoke, elegirCarpeta, enRemoto, enLocal } from "../api.js";
 import { importarPaquetes } from "../local.js";
 import { olvidarImagenes } from "../imagenes.js";
 import { panelAyuda, panelAutoria, panelLicencia } from "./info.js";
 
 const INFO = ["ayuda", "autoria", "licencia"]; // en todas las versiones (también en el iPad)
-const TABS = [["datos", enLocal ? "Datos" : "Descarga de datos"], ["carpetas", "Carpetas"], ["ia", "IA"], ["botones", "Botones de vídeo"], ["ipad", "Acceso por red"], ["ayuda", "Ayuda"], ["autoria", "Autoría"], ["licencia", "Licencia"]]
+const TABS = [["datos", enLocal ? "Datos" : "Descarga de datos"], ["carpetas", "Carpetas"], ["ia", "IA"], ["botones", "Botones de vídeo"], ["videos", "Conversor de vídeo"], ["ipad", "Acceso por red"], ["ayuda", "Ayuda"], ["autoria", "Autoría"], ["licencia", "Licencia"]]
   .filter(([t]) => INFO.includes(t) || (enLocal ? (t === "datos" || t === "ia") : enRemoto ? (t === "datos" || t === "botones") : true));
 
 export async function vistaAjustes(root) {
@@ -22,6 +23,7 @@ export async function vistaAjustes(root) {
   if (tab === "datos") await (enLocal ? panelImportar(cont) : vistaDatos(cont));
   else if (tab === "ia") await panelIA(cont);
   else if (tab === "botones") await panelBotones(cont);
+  else if (tab === "videos") panelConversor(cont);
   else if (tab === "ayuda") await panelAyuda(cont);
   else if (tab === "autoria") await panelAutoria(cont);
   else if (tab === "licencia") await panelLicencia(cont);
