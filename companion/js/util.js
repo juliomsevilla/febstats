@@ -162,7 +162,7 @@ export function conAyuda(titulo, texto, ...contenido) {
 
 export function kpi(label, valor, { tono = "", nota = "" } = {}) {
   const d = nota || ayudaKpi(label);
-  const e = h("div", { class: "kpi" + (d ? " con-ayuda" : ""), tabindex: d ? 0 : null }, h("div", { class: "kpi-l", text: label }), h("div", { class: "kpi-v " + tono, text: String(valor) }));
+  const e = h("div", { class: "kpi" + (d ? " con-ayuda" : ""), tabindex: d ? 0 : null }, h("div", { class: "kpi-l", text: label }), h("div", { class: `kpi-v ${tono}${/\p{L}{4}/u.test(String(valor)) ? " texto" : ""}`, text: String(valor) }));
   if (d) {
     const cuerpo = () => h("div", null, h("b", { text: label }), d);
     const raton = (f) => (ev) => { if (ev.pointerType === "mouse") f(ev); }; // en táctil, enter/leave se disparan al soltar el dedo

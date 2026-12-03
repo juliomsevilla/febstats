@@ -714,7 +714,7 @@ a.btn { color: var(--texto); } a.btn.primario { color: #fff; } a.btn.fantasma { 
 dialog.dlg-ancho { width: min(1280px, calc(100vw - 24px)); }
 .vexp { display: grid; gap: 10px; }
 .vexp-opc { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-.vexp-tabla td.vexp-desc { min-width: 240px; } .vexp-desc textarea { width: 100%; font: inherit; resize: vertical; }
+.vexp-tabla td.vexp-desc { min-width: 180px; width: 100%; } .vexp-desc textarea { width: 100%; font: inherit; resize: vertical; }
 .vexp-por { white-space: nowrap; } .vexp-por input { margin-right: 6px; }
 dialog.dlg-portada { width: min(1200px, calc(100vw - 24px)); }
 .vpor { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 14px; padding: 18px; align-items: start; }
@@ -730,6 +730,35 @@ dialog.dlg-portada { width: min(1200px, calc(100vw - 24px)); }
 .vexp-tabla { max-height: 55vh; overflow: auto; border: 1px solid var(--borde); border-radius: 8px; }
 .vexp-tabla table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .vexp-tabla th, .vexp-tabla td { padding: 4px 8px; text-align: left; vertical-align: middle; }
-.vexp-tabla input[type=text] { width: 100%; min-width: 160px; font: inherit; }
+.vexp-tabla input[type=text] { width: 100%; min-width: 150px; font: inherit; }
+.vexp-video { display: block; width: 150px; min-width: 100%; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vexp-orden { white-space: nowrap; }
 .vexp-mini { width: 96px; height: 54px; object-fit: cover; border-radius: 4px; background: var(--borde); display: block; }
 .vid-j-stats { display: flex; gap: 2px; align-items: center; min-width: 0; } .vid-j-stats select { flex: 1; }
+
+/* Nada se sale de su caja: los textos largos (equipos, jugadores) pasan de línea. Se comprueba con desktop/tools/revisar_desbordes.py */
+.con-foto > :last-child { min-width: 0; overflow-wrap: break-word; }
+.tabla td.txt:has(.con-foto) { min-width: 160px; max-width: 240px; }
+.tabla td .con-foto { min-width: 0; }
+.partido { min-width: 0; }
+.partido .eq > :first-child, .partido .eq .con-foto > :last-child { min-width: 0; white-space: normal; }
+.kpi-v { overflow-wrap: break-word; }
+.kpi-v.texto { font-size: 16px; line-height: 1.25; }
+.dlg-head { flex-wrap: wrap; }
+.dlg-head > :first-child { flex: 1 1 260px; min-width: 0; }
+.dlg-head .dlg-acc { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+.dlg-head .btn { white-space: nowrap; }
+.vid-activo { grid-template-columns: minmax(0, 1fr); }
+.vid-vinc-g { min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 860px) { .vexp-mini { display: none; } .vexp-tabla td.vexp-desc, .vexp-tabla input[type=text] { min-width: 110px; } .vexp-video { width: 110px; } .vexp-tabla th, .vexp-tabla td { padding: 4px; } }
+.campo { min-width: 0; max-width: 100%; }
+.campo select, .campo input { min-width: 0; max-width: 100%; }
+.cmp-cab { min-width: 0; overflow-wrap: anywhere; }
+.vid-tabla .vid-vinc-g { min-width: 260px; }
+.vid-vinc-g .vid-part { height: auto; min-width: 0; white-space: normal; padding-block: 4px; }
+.vid-j-stats select { min-width: 0; }
+.filtros { min-width: 0; }
+@media (max-width: 720px) { .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.campo select, .campo input { width: 100%; text-overflow: ellipsis; }
+.campo select { overflow: hidden; }
+@media (max-width: 960px) { .vexp-tabla th, .vexp-tabla td { padding: 4px; } .vexp-mini { width: 80px; height: 45px; } }

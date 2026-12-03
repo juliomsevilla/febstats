@@ -73,13 +73,14 @@ export async function dialogoExportar(lista, videos, docs, alCerrar) {
       return h("tr", null,
         h("td", null, casilla(f.sel, "Incluir", (v) => { f.sel = v; pintar(); })),
         h("td", null, img),
-        h("td", null, h("input", { type: "text", value: f.nombre, "aria-label": "Nombre del recorte", onchange: (ev) => { f.nombre = ev.target.value; } })),
+        h("td", null, h("input", { type: "text", value: f.nombre, "aria-label": "Nombre del recorte", onchange: (ev) => { f.nombre = ev.target.value; } }),
+          h("small", { class: "vexp-video", title: f.m.video, text: f.m.video })),
         h("td", { class: "vexp-desc" }, desc),
         h("td", null, casilla(f.cfg.subtitulos, "Estampar la descripción como subtítulo", (v) => { f.cfg.subtitulos = v; guardarCfg(clave, f.cfg); })),
         h("td", { class: "vexp-por" }, casilla(f.cfg.usar, "Portada antes de este recorte", (v) => { f.cfg.usar = v; guardarCfg(clave, f.cfg); pintar(); }),
           h("button", { type: "button", class: "btn peq", onclick: async () => editarPortada({ clave, cfg: f.cfg, nombre: f.nombre, datos: await datosDe(f.m, f.v), alCerrar: pintar }) }, "Editar…")),
-        h("td", { text: `${Math.round(f.m.t_fin - f.m.t_ini)} s` }), h("td", { text: f.m.video }),
-        h("td", null, h("button", { type: "button", class: "btn fantasma vid-b", "aria-label": "Subir", disabled: i === 0 || null, onclick: () => { [filas[i - 1], filas[i]] = [filas[i], filas[i - 1]]; pintar(); } }, "↑"),
+        h("td", { text: `${Math.round(f.m.t_fin - f.m.t_ini)} s` }),
+        h("td", { class: "vexp-orden" }, h("button", { type: "button", class: "btn fantasma vid-b", "aria-label": "Subir", disabled: i === 0 || null, onclick: () => { [filas[i - 1], filas[i]] = [filas[i], filas[i - 1]]; pintar(); } }, "↑"),
           h("button", { type: "button", class: "btn fantasma vid-b", "aria-label": "Bajar", disabled: i === filas.length - 1 || null, onclick: () => { [filas[i + 1], filas[i]] = [filas[i], filas[i + 1]]; pintar(); } }, "↓")));
     }));
   };
@@ -114,7 +115,7 @@ export async function dialogoExportar(lista, videos, docs, alCerrar) {
     h("div", { class: "vexp-opc" }, h("label", { class: "vlis-casilla" }, usarGeneral, "Portada general al principio"),
       h("button", { type: "button", class: "btn peq", onclick: () => editarPortada({ clave: "general", cfg: general, nombre: "Recortes", alCerrar: () => { usarGeneral.checked = true; pintar(); } }) }, "Editar portada general…"),
       todas("usar", "Portada en todos los recortes"), todas("subtitulos", "Subtítulos en todos")),
-    h("div", { class: "vexp-tabla" }, h("table", null, h("thead", null, h("tr", null, h("th", null, todos), h("th"), ["Nombre", "Descripción", "Subtítulos", "Portada", "Duración", "Vídeo original", ""].map((t) => h("th", { text: t })))), cuerpoTabla)),
+    h("div", { class: "vexp-tabla" }, h("table", null, h("thead", null, h("tr", null, h("th", null, todos), h("th"), ["Nombre", "Descripción", "Subtítulos", "Portada", "Duración", ""].map((t) => h("th", { text: t })))), cuerpoTabla)),
     resumen, barra, estado, h("div", { class: "nt-acciones" }, cancelar, boton));
   const d = dialogo("Exportar recortes", cuerpo);
   d.classList.add("dlg-ancho");

@@ -157,7 +157,8 @@ export async function vistaLista(root) {
     campos.replaceChildren(...[desplegable("equipos", "1 · Equipos", equipos), desplegable("partidos", "2 · Partidos", partidos), desplegable("jugadores", "3 · Jugadores", jugadores),
       desplegable("posiciones", "Posiciones", posiciones), desplegable("jugadas", "Sistemas del Playbook", planes), buscar,
       MODO === "nativo" ? h("button", { type: "button", class: "btn peq", title: "Une en un MP4 los recortes que se ven ahora", onclick: () => dialogoExportar(lista, videos, docs, filtrar) }, "⬇ Exportar MP4…") : null].filter(Boolean));
-    const menu = campos.querySelector("details[open] .vlis-menu"); if (menu) menu.scrollTop = scroll;
+    const menu = campos.querySelector("details[open] .vlis-menu");
+    if (menu) { menu.scrollTop = scroll; const sobra = menu.getBoundingClientRect().right - (document.documentElement.clientWidth - 8); if (sobra > 0) menu.style.left = `${-sobra}px`; }
     filtrar();
   };
   const fuera = (ev) => { if (abierto && !ev.target.closest?.(".vlis-multi")) { abierto = ""; pintarFiltros(); } };
