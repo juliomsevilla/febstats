@@ -68,7 +68,7 @@ select:hover, .buscar input:hover { border-color: color-mix(in srgb, var(--borde
 .btn.primario { background: var(--acento); border-color: var(--acento-texto); color: #fff; }
 .btn.fantasma { background: none; border-color: transparent; color: var(--suave); }
 
-main { padding: clamp(12px, 2.5vw, 28px); max-width: 1320px; width: 100%; margin: 0 auto; outline: none; }
+main { padding: clamp(10px, 1.4vw, 20px); width: 100%; outline: none; }
 .titulo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 16px; }
 .titulo h1 { font-size: clamp(20px, 2.4vw, 26px); letter-spacing: -.02em; }
 .titulo p { margin: 0; color: var(--suave); }
@@ -738,7 +738,7 @@ dialog.dlg-portada { width: min(1200px, calc(100vw - 24px)); }
 
 /* Nada se sale de su caja: los textos largos (equipos, jugadores) pasan de línea. Se comprueba con desktop/tools/revisar_desbordes.py */
 .con-foto > :last-child { min-width: 0; overflow-wrap: break-word; }
-.tabla td.txt:has(.con-foto) { min-width: 160px; max-width: 240px; }
+.tabla td.txt:has(.con-foto) { min-width: 160px; max-width: none; }
 .tabla td .con-foto { min-width: 0; }
 .partido { min-width: 0; }
 .partido .eq > :first-child, .partido .eq .con-foto > :last-child { min-width: 0; white-space: normal; }
@@ -762,3 +762,18 @@ dialog.dlg-portada { width: min(1200px, calc(100vw - 24px)); }
 .campo select, .campo input { width: 100%; text-overflow: ellipsis; }
 .campo select { overflow: hidden; }
 @media (max-width: 960px) { .vexp-tabla th, .vexp-tabla td { padding: 4px; } .vexp-mini { width: 80px; height: 45px; } }
+/* Tabla que no cabe (ver util.js::ajustar): primero menos aire y letra, después sin fotos; solo entonces se desplaza. */
+.tabla-wrap.compacta .tabla { font-size: 12px; }
+.tabla-wrap.compacta td, .tabla-wrap.compacta th button { padding-inline: 3px; }
+.tabla-wrap.compacta .barra { display: none; }
+.tabla-wrap.compacta td.txt:has(.con-foto) { min-width: 120px; }
+.tabla-wrap.minima .tabla { font-size: 11px; }
+.tabla-wrap.minima td, .tabla-wrap.minima th button { padding-inline: 1.5px; }
+.tabla-wrap.minima th button { letter-spacing: -.02em; }
+.tabla-wrap.minima th button { font-size: 10.5px; }
+.tabla-wrap.minima .foto { display: none; }
+.tabla-wrap.minima td.txt, .tabla-wrap.minima td.txt:has(.con-foto) { min-width: 84px; }
+.cmp-cab select { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tabla-wrap.minima td.txt, .tabla-wrap.minima td.txt:has(.con-foto) { min-width: 62px; }
+.tabla-wrap.minima .tabla { font-size: 10.5px; }
+.tabla-wrap.minima .chip { padding-inline: 3px; font-size: 10px; }

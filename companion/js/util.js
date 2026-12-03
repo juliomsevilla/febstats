@@ -120,6 +120,15 @@ function glosario(cols) {
     "ⓘ Qué significa cada columna");
 }
 
+const ajustar = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entradas) => {
+  for (const { target: w } of entradas) {
+    if (!w.clientWidth || w._ancho === w.clientWidth) continue;
+    w._ancho = w.clientWidth;
+    w.classList.remove("compacta", "minima");
+    for (const paso of ["compacta", "minima"]) if (w.scrollWidth > w.clientWidth + 1) w.classList.add(paso);
+  }
+});
+
 export function tabla({ cols, filas, orden, onOrden, onFila, claseFila, vacioTxt = "Sin datos" }) {
   const val = (c, r) => (c.val ? c.val(r) : r[c.key]);
   const col = cols.find((c) => c.key === orden.col);
@@ -144,6 +153,7 @@ export function tabla({ cols, filas, orden, onOrden, onFila, claseFila, vacioTxt
   }, cols.map((c) => h("td", { class: (c.num ? "num" : "txt") + (c.sec ? " sec" : "") }, c.render ? c.render(r) : (c.fmt ? c.fmt(val(c, r)) : (val(c, r) ?? "—"))))));
   const tab = h("div", { class: "tabla-wrap" }, h("table", { class: "tabla" }, h("thead", null, h("tr", null, head)),
     h("tbody", null, body.length ? body : h("tr", null, h("td", { colspan: cols.length, class: "vacio-td", text: vacioTxt })))));
+  ajustar?.observe(tab);
   return cols.some((c) => c.title) ? h("div", { class: "tabla-bloque" }, glosario(cols), tab) : tab;
 }
 
