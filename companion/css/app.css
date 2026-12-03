@@ -777,3 +777,162 @@ dialog.dlg-portada { width: min(1200px, calc(100vw - 24px)); }
 .tabla-wrap.minima td.txt, .tabla-wrap.minima td.txt:has(.con-foto) { min-width: 62px; }
 .tabla-wrap.minima .tabla { font-size: 10.5px; }
 .tabla-wrap.minima .chip { padding-inline: 3px; font-size: 10px; }
+
+/* =====================================================================
+   Sistema de diseño macOS (2026): tokens, materiales y componentes base.
+   Va al final para sustituir los valores anteriores sin tocar cada vista.
+   ===================================================================== */
+:root {
+  /* espaciado (rejilla de 8 pt, con medio paso) y radios continuos */
+  --e1: 4px; --e2: 8px; --e3: 16px; --e4: 24px; --e5: 32px;
+  --r-s: 6px; --r: 10px; --r-l: 14px;
+  --fuente: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
+  /* superficies: claro luminoso; oscuro en carbón (nunca negro puro) */
+  --bg: light-dark(#f4f4f2, #1c1c1e);
+  --panel: light-dark(#ffffff, #262629);
+  --panel-2: light-dark(#f7f7f5, #2d2d31);
+  --borde: light-dark(rgb(0 0 0 / .1), rgb(255 255 255 / .1));
+  --texto: light-dark(#1d1d1f, #f5f5f7);
+  --suave: light-dark(#6e6e73, #98989f);
+  --acento-soft: light-dark(#fff0e8, rgb(244 87 29 / .18));
+  /* materiales translúcidos */
+  --mat-barra: light-dark(rgb(246 246 244 / .72), rgb(28 28 30 / .72));
+  --mat-lateral: light-dark(rgb(236 236 233 / .6), rgb(38 38 41 / .55));
+  --mat-hud: light-dark(rgb(255 255 255 / .72), rgb(44 44 48 / .72));
+  --desenfoque: saturate(180%) blur(22px);
+  /* elevaciones */
+  --sombra: 0 0 0 .5px rgb(0 0 0 / .06), 0 1px 2px rgb(0 0 0 / .06), 0 4px 14px rgb(0 0 0 / .05);
+  --sombra-2: 0 0 0 .5px rgb(0 0 0 / .1), 0 8px 28px rgb(0 0 0 / .18);
+  /* movimiento: resorte suave */
+  --resorte: 320ms cubic-bezier(.2, .9, .25, 1.05);
+  --suelo: light-dark(#f3f2ef, #1f1f22);
+  --pista: light-dark(#f8f6f1, #232326);
+  --triple: light-dark(#f5f2ec, #26262a);
+  --pintura: light-dark(#eeeae0, #2c2c30);
+}
+body { font-size: 13px; letter-spacing: -.003em; -webkit-font-smoothing: antialiased; }
+.kpi-v, .tabla td, .vid-reloj, time { font-variant-numeric: tabular-nums; }
+.card, .kpi, dialog, .vid-panel, .nt-lado, .nt-centro { border-radius: var(--r-l); }
+.card { border-color: transparent; box-shadow: var(--sombra); }
+.kpi { border-color: transparent; box-shadow: var(--sombra); border-radius: var(--r); }
+
+/* --- barra lateral y barra de herramientas --- */
+.side { background: var(--mat-lateral); backdrop-filter: var(--desenfoque); -webkit-backdrop-filter: var(--desenfoque); border-right: .5px solid var(--borde); padding: var(--e3) var(--e2); gap: 2px; transition: width var(--resorte); }
+.side a { padding: 7px 10px; border-radius: var(--r-s); font-weight: 500; font-size: 13px; }
+.side a:hover { background: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .07)); }
+.side a[aria-current="page"] { background: var(--acento); color: #fff; }
+.side a[aria-current="page"] .ico { color: #fff; }
+.side a.herr[aria-current="page"] .ico { color: #fff; }
+.side .nav-sep { margin: var(--e3) 10px 4px; font-size: 11px; letter-spacing: .02em; text-transform: none; font-weight: 600; }
+.side .nav-sep::after { display: none; }
+.ico { stroke-width: 1.5; width: 18px; height: 18px; }
+.ico path[opacity], .ico .sec { opacity: .45; }
+.top { background: var(--mat-barra); backdrop-filter: var(--desenfoque); -webkit-backdrop-filter: var(--desenfoque); border-bottom: .5px solid var(--borde); padding: 10px var(--e3); gap: var(--e2) var(--e3); }
+.top .contexto b { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.campo label { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 11px; }
+select, .buscar input, .nt-q { background: var(--panel); border: .5px solid var(--borde); border-radius: var(--r-s); height: 28px; font-size: 13px; box-shadow: 0 .5px 1px rgb(0 0 0 / .06); }
+.btn { height: 28px; border-radius: var(--r-s); border: .5px solid var(--borde); background: var(--panel); box-shadow: 0 .5px 1px rgb(0 0 0 / .08); font-weight: 500; font-size: 13px; transition: background 120ms, transform 120ms; }
+.btn:active { transform: scale(.97); }
+.btn.primario { background: var(--acento); border-color: transparent; color: #fff; }
+.btn.fantasma { box-shadow: none; border-color: transparent; background: none; }
+.btn.fantasma:hover { background: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .08)); }
+
+/* --- control segmentado (reemplaza las pestañas subrayadas) --- */
+.tabs { display: inline-flex; gap: 2px; padding: 2px; margin: 0 0 var(--e3); background: light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .08)); border: 0; border-radius: 9px; max-width: 100%; }
+.tabs button { padding: 4px 14px; border: 0; border-radius: 7px; font-weight: 500; font-size: 13px; color: var(--texto); transition: background 160ms, box-shadow 160ms; }
+.tabs button[aria-selected="true"] { background: light-dark(#fff, #5a5a60); color: var(--texto); box-shadow: 0 .5px 2px rgb(0 0 0 / .18); border: 0; }
+.seg { border: 0; background: light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .08)); border-radius: 9px; }
+.seg button.on { background: light-dark(#fff, #5a5a60); }
+
+/* --- tablas --- */
+.tabla th { background: var(--mat-barra); backdrop-filter: var(--desenfoque); -webkit-backdrop-filter: var(--desenfoque); position: sticky; top: 0; border-bottom: .5px solid var(--borde); }
+.tabla td { border-bottom: .5px solid var(--borde); }
+.tabla tbody tr:nth-child(even) td { background: light-dark(rgb(0 0 0 / .018), rgb(255 255 255 / .02)); }
+.tabla tbody tr:hover td { background: var(--acento-soft); }
+
+/* --- tooltip y diálogos como materiales --- */
+#tip { background: var(--mat-hud); color: var(--texto); backdrop-filter: var(--desenfoque); -webkit-backdrop-filter: var(--desenfoque); border: .5px solid var(--borde); box-shadow: var(--sombra-2); border-radius: var(--r); }
+#tip .m { color: var(--suave); }
+dialog { border: .5px solid var(--borde); box-shadow: var(--sombra-2); }
+dialog::backdrop { background: rgb(0 0 0 / .3); backdrop-filter: blur(4px); }
+
+/* --- estado vacío (ContentUnavailableView) --- */
+.vacio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e2); min-height: 240px; padding: var(--e5) var(--e3); }
+.vacio .vacio-ico { width: 44px; height: 44px; color: var(--suave); opacity: .7; }
+.vacio strong { font-size: 17px; font-weight: 650; }
+.vacio p { margin: 0; max-width: 46ch; font-size: 13px; }
+
+/* --- HUD flotante sobre el vídeo y la pizarra --- */
+.hud { background: var(--mat-hud); backdrop-filter: var(--desenfoque); -webkit-backdrop-filter: var(--desenfoque); border: .5px solid var(--borde); border-radius: var(--r-l); box-shadow: var(--sombra-2); }
+
+/* --- línea de tiempo del vídeo --- */
+.vid-tl { height: 28px; margin: var(--e2) 0; border-radius: var(--r-s); border: .5px solid var(--borde); background: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .06)); cursor: col-resize; touch-action: none; overflow: visible; }
+.vid-tl .vid-marca { top: 4px; height: 20px; width: 6px; border-radius: 3px; box-shadow: 0 0 0 1px rgb(0 0 0 / .25); transition: transform 120ms; }
+.vid-tl .vid-marca:hover, .vid-tl .vid-marca.sel { transform: scaleY(1.2); z-index: 2; }
+.vid-tl .vid-marca.nueva { background: var(--acento); opacity: .6; }
+.vid-cabezal { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--acento); border-radius: 1px; pointer-events: none; z-index: 3; }
+.vid-cabezal { width: 3px; margin-left: -1px; border-radius: 2px; box-shadow: 0 0 0 .5px rgb(0 0 0 / .3); }
+.vid-cuarto { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--suave); opacity: .5; pointer-events: none; }
+.vid-cuarto::after { content: attr(data-n); position: absolute; top: 100%; left: 3px; font-size: 10px; color: var(--suave); font-style: normal; }
+.vid-tl.arrastrando { cursor: grabbing; }
+
+/* --- inspector lateral colapsable --- */
+.app.con-inspector { grid-template-columns: 208px minmax(0, 1fr) 300px; }
+.app.plegada.con-inspector { grid-template-columns: 64px minmax(0, 1fr) 300px; }
+.inspector { position: sticky; top: 0; height: 100dvh; overflow: auto; padding: var(--e3); background: var(--mat-lateral); backdrop-filter: var(--desenfoque); -webkit-backdrop-filter: var(--desenfoque); border-left: .5px solid var(--borde); display: flex; flex-direction: column; gap: var(--e3); animation: entra-insp var(--resorte); }
+.inspector[hidden] { display: none; }
+.inspector h3 { font-size: 11px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+.inspector .insp-ctx { display: flex; flex-wrap: wrap; gap: 6px; }
+.inspector textarea { width: 100%; min-height: 96px; resize: vertical; padding: 8px; border: .5px solid var(--borde); border-radius: var(--r-s); background: var(--panel); }
+.inspector .insp-vacio { color: var(--suave); font-size: 12px; margin: 0; }
+@keyframes entra-insp { from { opacity: 0; transform: translateX(16px); } }
+@media (max-width: 1000px) { .app.con-inspector, .app.plegada.con-inspector { grid-template-columns: 208px minmax(0, 1fr); } .app.plegada.con-inspector { grid-template-columns: 64px minmax(0, 1fr); } .inspector { position: fixed; right: 0; top: 0; width: min(320px, 90vw); z-index: 30; box-shadow: var(--sombra-2); background: var(--panel); } }
+
+/* --- búsqueda global (⌘F) --- */
+dialog.paleta { width: min(560px, calc(100vw - 24px)); margin-top: 12vh; padding: 0; background: var(--mat-hud); backdrop-filter: var(--desenfoque); -webkit-backdrop-filter: var(--desenfoque); overflow: hidden; }
+.paleta input { width: 100%; height: 48px; padding: 0 var(--e3); border: 0; border-bottom: .5px solid var(--borde); background: none; font-size: 17px; outline: none; }
+.paleta ul { list-style: none; margin: 0; padding: 6px; max-height: min(52vh, 420px); overflow: auto; }
+.paleta li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-s); cursor: default; min-width: 0; }
+.paleta li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.paleta li small { margin-left: auto; color: var(--suave); flex: none; }
+.paleta li[aria-selected="true"] { background: var(--acento); color: #fff; } .paleta li[aria-selected="true"] small { color: rgb(255 255 255 / .8); }
+.paleta .insp-vacio { padding: var(--e3); color: var(--suave); text-align: center; }
+
+/* --- app de Mac: ventana con barra de título integrada y barra lateral translúcida --- */
+html.mac-nativo, html.mac-nativo body { background: transparent; }
+html.mac-nativo .side { background: transparent; border-right-color: var(--borde); padding-top: 48px; }
+html.mac-nativo .col, html.mac-nativo .inspector { background: var(--bg); }
+html.mac-nativo .inspector { backdrop-filter: none; }
+html.mac-nativo .top { padding-top: 14px; }
+.arrastre { position: fixed; top: 0; left: 0; right: 0; height: 28px; z-index: 40; }
+html.mac-nativo .marca { padding: 0 10px var(--e3); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+html.mac-nativo .side { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.nt-vista a[href^="#/video"], .md a[href^="#/video"] { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* --- controles flotantes del vídeo --- */
+.vid-wrap { position: relative; }
+.vid-hud { position: absolute; left: 50%; top: var(--e3); transform: translate(-50%, -8px); display: flex; align-items: center; gap: 2px; padding: 4px 8px; opacity: 0; pointer-events: none; transition: opacity var(--resorte), transform var(--resorte); max-width: calc(100% - 24px); z-index: 3; }
+.vid-wrap.activo .vid-hud, .vid-hud:focus-within { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.vid-hud .hud-tc { padding: 0 8px; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.vid-hud select { height: 24px; max-width: 72px; border-radius: 6px; font-size: 12px; }
+.vid-hud .btn { min-width: 28px; padding: 0 6px; }
+
+/* --- Playbook: paleta de herramientas flotante y lienzo como un lienzo de Freeform --- */
+.jg-paleta { padding: 8px; background: var(--mat-hud); backdrop-filter: var(--desenfoque); -webkit-backdrop-filter: var(--desenfoque); border: .5px solid var(--borde); border-radius: var(--r-l); box-shadow: var(--sombra); align-self: start; max-height: 100%; }
+.jg-h { border: 0; border-radius: var(--r-s); background: transparent; transition: background 120ms, transform 120ms; }
+.jg-h:hover { background: light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .09)); }
+.jg-h:active { transform: scale(.96); }
+.jg-h.on { background: var(--acento); color: #fff; box-shadow: none; border: 0; }
+.jg-lienzo { border: 0; border-radius: var(--r-l); box-shadow: var(--sombra); background: var(--panel); }
+.jg-panel { border: 0; border-radius: var(--r-l); box-shadow: var(--sombra); }
+.jg-paso { border: 0; background: light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .09)); }
+.jg-item { border: .5px solid var(--borde); border-radius: var(--r); }
+
+/* --- Notas: lista lateral y editor --- */
+.nt-lado, .nt-centro { border: 0; box-shadow: var(--sombra); }
+.nt-item { border: 0; border-radius: var(--r-s); background: transparent; }
+.nt-item:hover { background: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .07)); }
+.nt-item[aria-current="true"] { background: var(--acento); color: #fff; } .nt-item[aria-current="true"] * { color: inherit !important; }
+.CodeMirror { font: 13px/1.65 ui-monospace, "SF Mono", Menlo, monospace; background: transparent; } .CodeMirror-gutters { background: transparent; border-right: 0; }

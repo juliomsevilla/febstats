@@ -30,9 +30,14 @@ const idUnico = (t) => { const b = slug(t), n = heads.get(b) || 0; heads.set(b, 
 const FENCE = /(```[\s\S]*?```|`[^`\n]+`)/; // bloques y código en línea: no se tocan
 
 const enc = (n) => encodeURIComponent(n.trim()).replace(/\(/g, "%28").replace(/\)/g, "%29");
-/** [[nota]] y [[nota|texto]] → enlace interno (#wiki=nota). No toca el código. */
+/** Último vídeo abierto (lo recuerda la vista de Vídeo): al que apuntan las marcas de tiempo `@04:12`. */
+const videoReciente = () => { try { return new URLSearchParams((localStorage.getItem("feb.videoRuta") || "").split("?").pop()).get("v") || ""; } catch { return ""; } };
+const segundos = (m) => m.split(":").reduce((a, x) => a * 60 + Number(x), 0);
+/** [[nota]] y [[nota|texto]] → enlace interno (#wiki=nota); `@04:12` → salto a ese segundo del último vídeo abierto. No toca el código. */
 export const wikiMd = (src) => src.split(FENCE).map((seg, i) => (i % 2 ? seg : seg.replace(/\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g,
-  (_, n, t) => `[${(t || n).replace(/[\[\]]/g, "")}](#wiki=${enc(n)})`))).join("");
+  (_, n, t) => `[${(t || n).replace(/[\[\]]/g, "")}](#wiki=${enc(n)})`).replace(/(^|[\s(])@(\d{1,2}(?::\d{2}){1,2})(?![\w:])/g, (m, pre, tm) => {
+    const v = videoReciente(); return v ? `${pre}[⏱ ${tm}](#/video?v=${encodeURIComponent(v)}&t=${segundos(tm)})` : m;
+  }))).join("");
 
 const AVISOS = { note: "Nota", tip: "Consejo", important: "Importante", warning: "Advertencia", caution: "Precaución" };
 const sup = (t) => t.replace(/\^([^\s^]+)\^/g, "<sup>$1</sup>");

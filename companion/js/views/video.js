@@ -44,7 +44,7 @@ export async function panelBotones(cuerpo) {
         if (ev.key === "Backspace" || ev.key === "Delete") { b.atajo = null; await invoke("guardar_boton", { boton: b }); ev.target.value = ""; msg.textContent = ""; return; }
         const id = idTecla(ev);
         if (!id) return;
-        if (RESERVADAS.has(id)) { msg.textContent = `«${id}» está reservada (pausa, saltos, captura, inicio y fin).`; return; }
+        if (RESERVADAS.has(id)) { msg.textContent = `«${id}» está reservada (pausa, saltos, J/K/L, captura, inicio y fin).`; return; }
         const otro = botones.find((x) => x.id !== b.id && x.atajo === id);
         if (otro) { msg.textContent = `«${id}» ya la usa «${otro.nombre}».`; return; }
         b.atajo = id; await invoke("guardar_boton", { boton: b }); ev.target.value = id; msg.textContent = "";

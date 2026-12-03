@@ -7,7 +7,7 @@ import { invoke, MODO } from "../api.js";
 import { paramHash, jugadorKey, S } from "../state.js";
 import { elegirDocumento } from "./relacionado.js";
 import { abrirEnVentana, fmt, fmtJuego, NOMBRES_PERIODO, nombreCuarto, videoEl, cargarEnlazables, pintarEnlaces, activarAtajos } from "./video-comun.js";
-import { idTecla } from "./video-teclas.js";
+import { idTecla, saltoFlecha, controlJKL } from "./video-teclas.js";
 import { recortador } from "./video-recorte.js";
 
 const EN_VENTANA = MODO === "nativo";
@@ -110,10 +110,21 @@ function pintar(root) {
   const pintarTl = () => {
     const d = vid.duration || 0, pos = (t) => (d ? Math.min(100, (t / d) * 100) : 0);
     const seg = (ini, fin, props) => h("button", { type: "button", ...props, style: `left:${pos(ini)}%;width:${pos(fin) - pos(ini)}%;${props.style || ""}` });
-    tl.replaceChildren(...V.eventos.map((e) => seg(e.t_ini, e.t_fin, { class: "vid-marca" + (V.sel === e.id ? " sel" : ""), style: `background:${e.color || "#888"}`, title: `${fmt(e.t_ini)}–${fmt(e.t_fin)} ${e.boton || ""}`, onclick: (ev) => { ev.stopPropagation(); saltar(e); } })),
-      ...(V.ini != null ? [seg(V.ini, V.fin ?? Math.max(V.ini, vid.currentTime), { class: "vid-marca nueva", title: "Jugada sin guardar" })] : []));
+    const cabezal = h("i", { class: "vid-cabezal" });
+    tl._cabezal = cabezal;
+    tl.replaceChildren(...V.cuartos.map((c) => h("i", { class: "vid-cuarto", style: `left:${pos(c.t_video)}%`, "data-n": nombreCuarto(c.periodo) })), ...V.eventos.map((e) => seg(e.t_ini, e.t_fin, { class: "vid-marca" + (V.sel === e.id ? " sel" : ""), style: `background:${e.color || "#888"}`, title: `${fmt(e.t_ini)}–${fmt(e.t_fin)} ${e.boton || ""}`, onclick: (ev) => { ev.stopPropagation(); saltar(e); } })),
+      ...(V.ini != null ? [seg(V.ini, V.fin ?? Math.max(V.ini, vid.currentTime), { class: "vid-marca nueva", title: "Jugada sin guardar" })] : []), cabezal);
+    moverCabezal();
   };
-  tl.addEventListener("click", (ev) => { const r = tl.getBoundingClientRect(); if (vid.duration) vid.currentTime = ((ev.clientX - r.left) / r.width) * vid.duration; });
+  const moverCabezal = () => { const c = tl._cabezal; if (c && vid.duration) c.style.left = `${Math.min(100, (vid.currentTime / vid.duration) * 100)}%`; };
+  vid.addEventListener("timeupdate", moverCabezal);
+  const aTiempo = (ev) => { const r = tl.getBoundingClientRect(); if (vid.duration) vid.currentTime = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * vid.duration; };
+  tl.addEventListener("pointerdown", (ev) => { // arrastrar sobre la línea mueve el vídeo (scrubbing); una marca conserva su propio clic
+    if (ev.target.closest(".vid-marca")) return;
+    tl.setPointerCapture(ev.pointerId); tl.classList.add("arrastrando"); aTiempo(ev);
+    const mover = (e) => aTiempo(e), soltar = () => { tl.classList.remove("arrastrando"); tl.removeEventListener("pointermove", mover); tl.removeEventListener("pointerup", soltar); };
+    tl.addEventListener("pointermove", mover); tl.addEventListener("pointerup", soltar);
+  });
 
   // ---- inicio y final marcados por el usuario ----
   const marcarInicio = () => { V.ini = vid.currentTime; if (V.fin != null && V.fin <= V.ini) V.fin = null; V.sel = null; recorte.pintar(); pintarTabla(); };
@@ -306,12 +317,26 @@ function pintar(root) {
   const filtro = h("select", { onchange: (e) => { V.filtro = e.target.value; pintarTabla(); } },
     h("option", { value: "", text: "Todas las jugadas" }), V.botones.map((b) => h("option", { value: b.id, selected: String(b.id) === V.filtro || null, text: b.nombre })));
 
+  const jkl = controlJKL(vid);
+  /** Controles flotantes translúcidos sobre el vídeo (aparecen al mover el ratón): código de tiempo, fotograma, reproducir y velocidad. */
+  const envolverHud = (v) => {
+    const tc = h("output", { class: "hud-tc", "aria-label": "Tiempo" });
+    const pintarTc = () => { tc.textContent = `${fmt(v.currentTime)} / ${fmt(v.duration || 0)}`; };
+    const play = h("button", { type: "button", class: "btn fantasma", "aria-label": "Reproducir o pausar", onclick: () => { jkl.parar(); v.paused ? v.play() : v.pause(); } }, "▶");
+    const paso = (d) => h("button", { type: "button", class: "btn fantasma", title: d < 0 ? "Fotograma anterior (←)" : "Fotograma siguiente (→)", onclick: () => { jkl.parar(); v.pause(); v.currentTime = Math.max(0, v.currentTime + d / 30); } }, d < 0 ? "◂|" : "|▸");
+    const vel = h("select", { "aria-label": "Velocidad", onchange: (e) => { v.playbackRate = Number(e.target.value); } }, [0.25, 0.5, 1, 1.5, 2].map((x) => h("option", { value: x, selected: x === 1 || null }, `${x}×`)));
+    v.addEventListener("timeupdate", pintarTc); v.addEventListener("loadedmetadata", pintarTc);
+    v.addEventListener("play", () => { play.textContent = "❚❚"; }); v.addEventListener("pause", () => { play.textContent = "▶"; });
+    const caja = h("div", { class: "vid-wrap" }, v, h("div", { class: "hud vid-hud" }, paso(-1), play, paso(1), tc, vel));
+    let tm = 0; caja.addEventListener("pointermove", () => { caja.classList.add("activo"); clearTimeout(tm); tm = setTimeout(() => caja.classList.remove("activo"), 2200); });
+    return caja;
+  };
   const teclas = (ev) => {
-    if (ev.key === " ") { ev.preventDefault(); vid.paused ? vid.play() : vid.pause(); return; }
-    if (ev.key === "ArrowLeft") { ev.preventDefault(); vid.currentTime -= ev.shiftKey ? 10 : 3; return; }
-    if (ev.key === "ArrowRight") { ev.preventDefault(); vid.currentTime += ev.shiftKey ? 10 : 3; return; }
+    if (ev.key === " ") { ev.preventDefault(); jkl.parar(); vid.paused ? vid.play() : vid.pause(); return; }
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") { ev.preventDefault(); jkl.parar(); saltoFlecha(vid, ev); return; }
     if (ev.key === "Escape") { if (V.ini != null) descartar(); return; }
     const id = idTecla(ev);
+    if (id && jkl.tecla(id)) { ev.preventDefault(); return; }
     if (id === "I") { marcarInicio(); return; }
     if (id === "O") { marcarFin(); return; }
     if (id === "C") { capturar(); return; }
@@ -328,7 +353,7 @@ function pintar(root) {
 
   root.replaceChildren(cab,
     h("div", { class: "vid-main" },
-      h("div", { class: "vid-izq" }, faltaAviso, vid, tl, recorte.el, barraReloj, aviso),
+      h("div", { class: "vid-izq" }, faltaAviso, envolverHud(vid), tl, recorte.el, barraReloj, aviso),
       panelBotones),
     h("div", { class: "card vid-reg" }, h("div", { class: "vid-der-cab" }, cuenta, filtro),
       h("div", { class: "vid-tabla" }, h("table", null,

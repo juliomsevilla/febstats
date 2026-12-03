@@ -17,6 +17,8 @@ import { chipRelacionado } from "./views/relacionado.js";
 import { contextoActual } from "./views/vinculo.js";
 import { activarExportacion } from "./exportar-auto.js";
 import { cargarImagenes } from "./imagenes.js";
+import { alternarInspector, inspectorAbierto, pintarInspector } from "./views/inspector.js";
+import { abrirBusqueda } from "./views/buscar.js";
 
 // Vistas de datos (estadísticas); el resto del menú son herramientas de trabajo.
 const ESTADISTICAS = ["consulta", "equipo", "jugadores", "partidos", "tiros"];
@@ -93,10 +95,11 @@ function pintarNav(view, db) {
   nav.replaceChildren(
     h("div", { class: "marca" }, logo(), h("b", { text: "FEBstats" })),
     ...VISTAS.filter(([id]) => id !== "ajustes").flatMap(([id, nombre], i, lista) => {
+      const cabecera = i === 0 && ESTADISTICAS.includes(id) ? [h("div", { class: "nav-sep", role: "separator" }, h("span", { class: "t", text: "Estadísticas" }))] : [];
       const herramienta = !ESTADISTICAS.includes(id);
       const a = h("a", { href: hashDe({ view: id, db, f: leerHash().f }), class: herramienta ? "herr" : null, "aria-current": id === view ? "page" : null }, icono(id), h("span", { class: "t", text: nombre }));
       // separador al pasar de las vistas estadísticas a las herramientas
-      return herramienta && (i === 0 || ESTADISTICAS.includes(lista[i - 1][0])) ? [h("div", { class: "nav-sep", role: "separator" }, h("span", { class: "t", text: "Herramientas" })), a] : [a];
+      return herramienta && (i === 0 || ESTADISTICAS.includes(lista[i - 1][0])) ? [h("div", { class: "nav-sep", role: "separator" }, h("span", { class: "t", text: "Herramientas" })), a] : [...cabecera, a];
     }),
     h("div", { class: "grow" }),
     ...(VISTAS.some(([id]) => id === "ajustes") ? [h("a", { href: "#/ajustes", "aria-current": view === "ajustes" ? "page" : null }, icono("ajustes"), h("span", { class: "t", text: "Ajustes" }))] : []),
@@ -127,7 +130,9 @@ function pintarTop(f) {
       selector("f-eq", "Equipo", [["", "Todos"], ...D.equipos.map((e) => [e, cat && !f.gr ? `${e} · ${grupoDeEquipo(e).replace(/"/g, "")}` : e])], f.eq || foco, (v) => ir({ f: { eq: v, ju: "", pa: "" } })),
       selector("f-ju", "Jugador", [["", "Todos"], ...jugadores], f.ju, (v) => ir({ f: { ju: v } })),
       selector("f-pa", "Partido", [["", "Todos"], ...partidos], f.pa, (v) => ir({ f: { pa: v } })),
-      hay ? h("button", { type: "button", class: "btn fantasma", onclick: () => ir({ f: { eq: "", ju: "", pa: "" } }) }, "Quitar filtros") : null));
+      hay ? h("button", { type: "button", class: "btn fantasma", onclick: () => ir({ f: { eq: "", ju: "", pa: "" } }) }, "Quitar filtros") : null,
+      h("button", { type: "button", class: "btn fantasma", title: "Buscar (⌘F)", "aria-label": "Buscar", onclick: abrirBusqueda }, "🔍"),
+      h("button", { type: "button", class: "btn fantasma", title: "Inspector (⌥⌘I)", "aria-label": "Mostrar u ocultar el inspector", onclick: () => alternarInspector() }, "▥")));
   // «Relacionado»: notas, jugadas y vídeos enlazados con el equipo, jugador o partido en foco (solo si hay algo)
   if (enEscritorio && hay) chipRelacionado(contextoActual(), "Relacionado con lo que tienes filtrado").then((c) => { if (c && top.isConnected) top.querySelector(".filtros")?.append(c); }).catch(() => {});
 }
@@ -146,6 +151,7 @@ function guardarFiltro(db, f) {
 let cargando = 0;
 async function render() {
   tip.hide();
+  pintarInspector();
   const yo = ++cargando;
   const hash = leerHash();
   const main = $("vista");
@@ -187,6 +193,38 @@ async function render() {
   } catch (e) {
     main.replaceChildren(vacioMsg("No se pudo cargar", String(e.message || e)));
   }
+}
+// ---------- ventana de Mac: barra de título integrada, inspector, menú nativo y atajos ----------
+const aux = !!window.__ventanaAux;
+if (MODO === "nativo" && !aux && /Mac/.test(navigator.platform)) {
+  document.documentElement.classList.add("mac-nativo");
+  document.body.prepend(h("div", { class: "arrastre", "data-tauri-drag-region": "" }));
+}
+if (!aux) {
+  const app = document.querySelector(".app");
+  app.append(h("aside", { class: "inspector", id: "inspector", "aria-label": "Inspector", hidden: true }));
+  if (inspectorAbierto()) alternarInspector(true);
+}
+const MODULOS = { video: "video", playbook: "playbook", equipo: "equipo", notas: "notas", jugadores: "jugadores", partidos: "partidos", tiros: "tiros" };
+function irA(id) {
+  if (!VISTAS.some(([v]) => v === id)) return;
+  const { db, f } = leerHash(); location.hash = hashDe({ view: id, db, f });
+}
+function accionMenu(id) {
+  if (id === "buscar") abrirBusqueda();
+  else if (id === "inspector") alternarInspector();
+  else if (id === "lateral") alternarPlegado();
+  else if (id.startsWith("ir:")) irA(MODULOS[id.slice(3)]);
+}
+if (MODO === "nativo" && window.__TAURI__?.event) window.__TAURI__.event.listen("menu", (e) => { if (document.hasFocus()) accionMenu(e.payload); });
+else if (!aux) { // sin menú nativo (iPad, navegador): los mismos atajos desde el teclado
+  const orden = ["video", "playbook", "equipo", "notas", "jugadores", "partidos", "tiros"];
+  document.addEventListener("keydown", (ev) => {
+    if (!(ev.metaKey || ev.ctrlKey) || document.getElementById("dlg")?.open) return;
+    if (ev.key.toLowerCase() === "f" && !ev.shiftKey) { ev.preventDefault(); abrirBusqueda(); }
+    else if (ev.altKey && ev.code === "KeyI") { ev.preventDefault(); alternarInspector(); }
+    else if (/^[1-7]$/.test(ev.key) && !ev.altKey) { ev.preventDefault(); irA(orden[Number(ev.key) - 1]); }
+  });
 }
 activarExportacion();
 cargarImagenes();

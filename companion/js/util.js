@@ -186,7 +186,10 @@ export function kpi(label, valor, { tono = "", nota = "" } = {}) {
   return e;
 }
 
-export const vacioMsg = (titulo, texto) => h("div", { class: "vacio" }, h("strong", { text: titulo }), texto ? h("p", { text: texto }) : null);
+// Estado vacío al estilo ContentUnavailableView: icono, título, explicación y, si hace falta, una acción.
+export const vacioMsg = (titulo, texto, accion) => h("div", { class: "vacio" },
+  /…$/.test(titulo) ? null : s("svg", { class: "vacio-ico ico", viewBox: "0 0 24 24", "aria-hidden": "true" }, s("circle", { cx: 12, cy: 12, r: 9 }), s("path", { d: "M8.5 12h7", opacity: ".5" })),
+  h("strong", { text: titulo }), texto ? h("p", { text: texto }) : null, accion || null);
 
 export function segmentado(opciones, actual, onCambio, etiqueta) {
   return h("div", { class: "seg", role: "radiogroup", "aria-label": etiqueta }, opciones.map(([v, l]) =>
