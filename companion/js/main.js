@@ -201,6 +201,15 @@ if (MODO === "nativo" && !aux && /Mac/.test(navigator.platform)) {
   document.body.prepend(h("div", { class: "arrastre", "data-tauri-drag-region": "" }));
 }
 if (!aux) {
+  // Esc cierra el inspector (salvo que se esté escribiendo fuera de él o haya un diálogo abierto)
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || document.querySelector("dialog[open]")) return;
+    const panel = document.getElementById("inspector");
+    if (!panel || panel.hidden) return;
+    const el = document.activeElement;
+    if (el && el.matches?.("input, textarea, select, [contenteditable]") && !panel.contains(el)) return;
+    alternarInspector(false);
+  });
   const app = document.querySelector(".app");
   app.append(h("aside", { class: "inspector", id: "inspector", "aria-label": "Inspector", hidden: true }));
   if (inspectorAbierto()) alternarInspector(true);

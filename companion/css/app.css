@@ -934,5 +934,6 @@ html.mac-nativo .side { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .nt-lado, .nt-centro { border: 0; box-shadow: var(--sombra); }
 .nt-item { border: 0; border-radius: var(--r-s); background: transparent; }
 .nt-item:hover { background: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .07)); }
-.nt-item[aria-current="true"] { background: var(--acento); color: #fff; } .nt-item[aria-current="true"] * { color: inherit !important; }
+.nt-item[aria-current="true"] { background: var(--acento-soft); box-shadow: inset 0 0 0 1.5px var(--acento); }
+.nt-item[aria-current="true"] > b:first-child, .nt-item[aria-current="true"] strong { color: var(--acento-texto); }
 .CodeMirror { font: 13px/1.65 ui-monospace, "SF Mono", Menlo, monospace; background: transparent; } .CodeMirror-gutters { background: transparent; border-right: 0; }

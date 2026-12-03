@@ -39,6 +39,7 @@ export async function abrirBusqueda() {
   q.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(res.length - 1, sel + 1); marcar(); }
     else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(0, sel - 1); marcar(); }
+    else if (e.key === "Escape") { e.preventDefault(); dlg.close(); }
     else if (e.key === "Enter") { e.preventDefault(); ir(res[sel]); }
   });
   dlg.addEventListener("close", () => dlg.remove());
