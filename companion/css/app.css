@@ -882,7 +882,12 @@ dialog::backdrop { background: rgb(0 0 0 / .3); backdrop-filter: blur(4px); }
 .inspector { position: sticky; top: 0; height: 100dvh; overflow: auto; padding: var(--e3); background: var(--mat-lateral); backdrop-filter: var(--desenfoque); -webkit-backdrop-filter: var(--desenfoque); border-left: .5px solid var(--borde); display: flex; flex-direction: column; gap: var(--e3); animation: entra-insp var(--resorte); }
 .inspector[hidden] { display: none; }
 .inspector h3 { font-size: 11px; font-weight: 600; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
-.inspector .insp-ctx { display: flex; flex-wrap: wrap; gap: 6px; }
+.inspector .insp-ctx { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.inspector .insp-ctx li { overflow-wrap: anywhere; line-height: 1.35; font-weight: 500; }
+.inspector .insp-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 -8px; }
+.inspector .insp-cab b { font-size: 13px; }
+.inspector .insp-acciones { margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.inspector, .inspector * { min-width: 0; } .inspector .rel-item, .inspector .rel-item span { overflow-wrap: anywhere; }
 .inspector textarea { width: 100%; min-height: 96px; resize: vertical; padding: 8px; border: .5px solid var(--borde); border-radius: var(--r-s); background: var(--panel); }
 .inspector .insp-vacio { color: var(--suave); font-size: 12px; margin: 0; }
 @keyframes entra-insp { from { opacity: 0; transform: translateX(16px); } }

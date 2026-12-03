@@ -32,8 +32,10 @@ export async function pintarInspector() {
     catch (e) { aviso.textContent = String(e.message || e); }
   } }, "Guardar nota");
   panel.replaceChildren(
+    h("header", { class: "insp-cab" }, h("b", { text: "Inspector" }),
+      h("button", { type: "button", class: "btn fantasma", title: "Cerrar (Esc)", "aria-label": "Cerrar el inspector", onclick: () => alternarInspector(false) }, "✕")),
     h("section", null, h("h3", { text: "En foco" }),
-      hay ? h("div", { class: "insp-ctx" }, chipsDe(ctx).map((c) => h("span", { class: "chip", text: c }))) : h("p", { class: "insp-vacio", text: "Elige un equipo, jugador o partido en la barra superior." })),
-    enEscritorio ? h("section", null, h("h3", { text: "Relacionado" }), await panelRelacionado({ ctx }, { titulo: "" }).catch(() => h("p", { class: "insp-vacio", text: "No disponible." }))) : null,
-    enEscritorio ? h("section", null, h("h3", { text: "Nota rápida" }), texto, h("div", { style: "margin-top:8px;display:flex;gap:8px;align-items:center" }, guardar, aviso)) : null);
+      hay ? h("ul", { class: "insp-ctx" }, chipsDe(ctx).map((c) => h("li", { text: c }))) : h("p", { class: "insp-vacio", text: "Elige un equipo, jugador o partido en la barra superior." })),
+    enEscritorio ? h("section", null, h("h3", { text: "Nota rápida" }), texto, h("div", { class: "insp-acciones" }, guardar, aviso)) : null,
+    enEscritorio ? h("section", null, h("h3", { text: "Relacionado" }), await panelRelacionado({ ctx }, { titulo: "" }).catch(() => h("p", { class: "insp-vacio", text: "No disponible." }))) : null);
 }
