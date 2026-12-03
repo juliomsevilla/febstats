@@ -804,9 +804,9 @@ html.movil .gira strong { font-size: 20px; }
 html.movil .nav a span, html.movil .nav-tema span { display: none; }
 html.movil .cab-sesion { visibility: hidden; }
 html.movil { --cab: calc(48px + env(safe-area-inset-top, 0px)); }
-html.movil .cab { flex-wrap: nowrap; height: var(--cab); padding-block: 0; }
+html.movil .cab { flex-wrap: nowrap; height: var(--cab); padding-block: env(safe-area-inset-top, 0px) 0; }
 html.movil body[data-ruta="partido"] .cab { display: none; }
-html.movil body[data-ruta="partido"] main { max-width: none; margin: 0; padding: 4px max(4px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px)); }
+html.movil body[data-ruta="partido"] main { max-width: none; margin: 0; padding: max(4px, env(safe-area-inset-top, 0px)) max(4px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px)); }
 html.movil .movil-directo { display: grid; grid-template-columns: 58px 168px minmax(0, 1fr) 58px; grid-template-rows: auto minmax(0, 1fr); gap: 4px; height: calc(100dvh - 4px - max(4px, env(safe-area-inset-bottom, 0px))); min-height: 280px; }
 .movil-cab { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
 html.movil .marcador { padding: 2px 8px; border-radius: 10px; }
