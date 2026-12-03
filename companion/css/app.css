@@ -711,7 +711,22 @@ a.btn { color: var(--texto); } a.btn.primario { color: #fff; } a.btn.fantasma { 
 .vid-vinc-g .vid-part { grid-column: 1 / -1; justify-content: flex-start; text-align: left; }
 .vid-vinc-g select { width: 100%; min-width: 0; font-size: 12px; }
 .vid-vinc-j { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+dialog.dlg-ancho { width: min(1280px, calc(100vw - 24px)); }
 .vexp { display: grid; gap: 10px; }
+.vexp-opc { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.vexp-tabla td.vexp-desc { min-width: 240px; } .vexp-desc textarea { width: 100%; font: inherit; resize: vertical; }
+.vexp-por { white-space: nowrap; } .vexp-por input { margin-right: 6px; }
+dialog.dlg-portada { width: min(1200px, calc(100vw - 24px)); }
+.vpor { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 14px; padding: 18px; align-items: start; }
+.vpor-form { display: grid; gap: 10px; } .vpor-form label:not(.vlis-casilla) { display: grid; gap: 4px; font-size: 13px; }
+.vpor-form input[type=text], .vpor-form textarea { font: inherit; padding: 5px 8px; border: 1px solid var(--borde); border-radius: 7px; background: var(--bg); color: var(--texto); width: 100%; box-sizing: border-box; }
+.vpor-fila { display: flex; gap: 8px; flex-wrap: wrap; } .vpor-opc { display: grid; gap: 4px; border: 0; padding: 0; margin: 0; }
+.vpor-vista { width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--borde); border-radius: 8px; position: sticky; top: 70px; }
+@media (max-width: 860px) { .vpor { grid-template-columns: 1fr; } }
+.vlis-multi { position: relative; } .vlis-multi summary { cursor: pointer; border: 1px solid var(--borde); border-radius: 7px; background: var(--bg); padding: 4px 10px; font-size: 13px; line-height: 20px; }
+.vlis-menu { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; display: grid; gap: 6px; width: max-content; max-width: min(520px, 80vw); max-height: 320px; overflow: auto; padding: 10px; background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+.vlis-menu-acc { display: flex; gap: 8px; } .vlis-menu input { width: auto; }
+.vequ-lista { display: grid; gap: 4px; max-height: 45vh; overflow: auto; } .nt-form .vequ-lista input { width: 16px; height: 16px; flex: none; }
 .vexp-tabla { max-height: 55vh; overflow: auto; border: 1px solid var(--borde); border-radius: 8px; }
 .vexp-tabla table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .vexp-tabla th, .vexp-tabla td { padding: 4px 8px; text-align: left; vertical-align: middle; }

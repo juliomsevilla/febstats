@@ -3,7 +3,7 @@
 // Todo se dibuja con atributos explícitos (sin variables CSS) para que la misma imagen sirva en pantalla, en miniaturas, en PNG y al imprimir.
 import { s } from "./util.js";
 import { C, M } from "./court.js";
-import { ARO, L, ANCHO, MUEVEN, TIPOS_TRAZO, estadoEn, normalizar, nuevoPaso, borrarPaso, espejo, conPista, etiquetaLibre, uid, bezier, muestras, dist } from "./jugada-modelo.js";
+import { ARO, L, ANCHO, MUEVEN, TIPOS_TRAZO, estadoEn, normalizar, nuevoPaso, borrarPaso, espejo, conPista, etiquetaLibre, uid, bezier, muestras, dist, numero, primerApellido } from "./jugada-modelo.js";
 
 const COL = { suelo: "#fbf9f4", linea: "#7b7364", pintura: "#efe7d4", of: "#111114", df: "#8b8b92", balon: "#f4571d", trazo: "#23232a", sel: "#f4a31d", zona: "#f4a31d", texto: "#23232a" };
 const NS = "http://www.w3.org/2000/svg";
@@ -137,7 +137,7 @@ function dibujarFicha(f, sel, nombreJugador, conBalon) {
   const col = f.tipo === "of" ? COL.of : COL.df;
   g.append(s("circle", { r: 0.68, fill: "transparent", stroke: conBalon ? col : "none", "stroke-width": 0.13, ...(conBalon ? { "data-balon": "1" } : {}) })); // zona de toque y, con balón, el círculo
   if (sel) g.append(s("circle", { r: 0.84, fill: "none", stroke: COL.sel, "stroke-width": 0.14 }));
-  g.append(s("text", { "text-anchor": "middle", "dominant-baseline": "central", "font-size": f.etiqueta.length > 1 ? 0.78 : 1.0, "font-weight": 800, fill: col, stroke: COL.suelo, "stroke-width": conBalon ? 0 : 0.2, "paint-order": "stroke", "font-family": "system-ui,sans-serif", "pointer-events": "none" }, f.etiqueta));
+  g.append(s("text", { "text-anchor": "middle", "dominant-baseline": "central", "font-size": numero(f).length > 1 ? 0.78 : 1.0, "font-weight": 800, fill: col, stroke: COL.suelo, "stroke-width": conBalon ? 0 : 0.2, "paint-order": "stroke", "font-family": "system-ui,sans-serif", "pointer-events": "none" }, numero(f)));
   if (nombreJugador) g.append(s("text", { y: 1.25, "text-anchor": "middle", "font-size": 0.5, fill: col, stroke: COL.suelo, "stroke-width": 0.14, "paint-order": "stroke", "font-family": "system-ui,sans-serif", "pointer-events": "none" }, nombreJugador));
   return g;
 }
@@ -150,7 +150,7 @@ function dibujarPaso(g, defs, ids, d, k, st, { sel, trazos = true, jugadores = t
   g.replaceChildren();
   const p = d.pasos[k];
   if (trazos) for (const t of p.trazos) g.append(dibujarTrazo(t, ids, sel === t.id));
-  const nom = (f) => (jugadores && f.jugador_txt ? f.jugador_txt.split(/[ ,]+/).slice(-1)[0] : "");
+  const nom = (f) => (jugadores && f.jugador_txt ? f.jugador_ape || primerApellido(f.jugador_txt) : "");
   for (const f of st.fichas) g.append(dibujarFicha(f, sel === f.id, nom(f), st.balon?.id === f.id));
   if (st.balon && !st.balon.id) g.append(dibujarBalon(st.balon));
   if (sel) { const t = p.trazos.find((x) => x.id === sel); if (t && !["texto"].includes(t.tipo)) { const m = bezier(t.p0, t.c, t.p1, 0.5); const [x, y] = pv(m); g.append(s("circle", { cx: x, cy: y, r: 0.42, fill: COL.sel, stroke: "#fff", "stroke-width": 0.08, "data-asa": t.id, style: { cursor: "grab" } })); } }
@@ -300,7 +300,7 @@ export function crearPizarra(host, opt = {}) {
     espejo() { D = espejo(D); sel = null; mostrar(); confirmar(); },
     cambiarPista(p) { D = conPista(D, p); montarPista(); mostrar(); confirmar(); },
     reja(v) { reja = !!v; },
-    asignarJugador(id, jugador, txt) { for (const p of D.pasos) { const f = p.fichas.find((x) => x.id === id); if (f) { if (jugador) { f.jugador = jugador; f.jugador_txt = txt || ""; } else { delete f.jugador; delete f.jugador_txt; } } } mostrar(); confirmar(); },
+    asignarJugador(id, jugador, datos) { for (const p of D.pasos) { const f = p.fichas.find((x) => x.id === id); if (f) { if (jugador) { f.jugador = jugador; Object.assign(f, datos); } else { delete f.jugador; delete f.jugador_txt; delete f.jugador_ape; delete f.dorsal; } } } mostrar(); confirmar(); },
     editarTrazo(id, cambios) { const t = paso().trazos.find((x) => x.id === id); if (t) { Object.assign(t, cambios); mostrar(); confirmar(); } },
     deshacer() { if (hi > 0) restaurar(hi - 1); }, rehacer() { if (hi < hist.length - 1) restaurar(hi + 1); },
     get puedeDeshacer() { return hi > 0; }, get puedeRehacer() { return hi < hist.length - 1; },

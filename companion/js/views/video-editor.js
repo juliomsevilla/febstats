@@ -4,7 +4,7 @@
 // partido FEB, el jugador.
 import { h, dialogo } from "../util.js";
 import { invoke, MODO } from "../api.js";
-import { paramHash, jugadorKey } from "../state.js";
+import { paramHash, jugadorKey, S } from "../state.js";
 import { elegirDocumento } from "./relacionado.js";
 import { abrirEnVentana, fmt, fmtJuego, NOMBRES_PERIODO, nombreCuarto, videoEl, cargarEnlazables, pintarEnlaces, activarAtajos } from "./video-comun.js";
 import { idTecla } from "./video-teclas.js";
@@ -66,14 +66,14 @@ const POSICIONES = [["base", "Base"], ["escolta", "Escolta"], ["alero", "Alero"]
 /** Posición de cada jugador del partido, puesta a mano (sirve de filtro en las listas de reproducción). */
 function dialogoPosiciones() {
   if (!V.partido) return;
-  const cuerpo = h("div", { class: "nt-form" }, h("p", { text: "Cada jugador hereda la posición de su ficha. Si la cambias aquí, solo cambia en este partido; «—» vuelve a la de la ficha. Se usa para filtrar las jugadas y las listas de reproducción." }),
+  const cuerpo = h("div", { class: "nt-form" }, h("p", { text: "La posición se guarda en la ficha del jugador y vale para todos sus partidos. Si ya tiene una y la cambias aquí, el cambio es solo para este partido; «—» vuelve a la de la ficha. Se usa para filtrar las jugadas y las listas de reproducción." }),
     [V.partido.equipo_local, V.partido.equipo_visitante].map((eq) => h("div", null, h("b", { text: eq }),
       V.jugadores.filter((j) => j.equipo === eq).map((j) => h("div", { class: "vid-pos-fila" }, h("span", { text: `${j.dorsal ? "#" + j.dorsal + " " : ""}${j.jugador}` }),
         h("select", { "aria-label": `Posición de ${j.jugador}`, onchange: async (ev) => {
-          const v = ev.target.value; await invoke("guardar_posicion", { partidoId: String(V.video.partido_id), jugadorId: String(j.jugador_id), posicion: v || null });
-          if (v) V.posiciones.set(String(j.jugador_id), v); else V.posiciones.delete(String(j.jugador_id)); } },
+          await invoke("guardar_posicion", { partidoId: String(V.video.partido_id), jugadorId: String(j.jugador_id), posicion: ev.target.value || null });
+          await cargarPosiciones(); S.data = null; d.close(); dialogoPosiciones(); } },
           h("option", { value: "", text: V.posGlobal.get(String(j.jugador_id)) ? `— (ficha: ${POSICIONES.find((x) => x[0] === V.posGlobal.get(String(j.jugador_id)))?.[1]})` : "—" }), POSICIONES.map(([k, t]) => h("option", { value: k, selected: (V.posiciones.get(String(j.jugador_id)) || V.posGlobal.get(String(j.jugador_id))) === k || null, text: t }))))))));
-  dialogo("Posiciones del partido", cuerpo, `${V.partido.equipo_local} – ${V.partido.equipo_visitante}`);
+  const d = dialogo("Posiciones del partido", cuerpo, `${V.partido.equipo_local} – ${V.partido.equipo_visitante}`);
 }
 
 const claveJ = (j) => `${j.equipo}\x01${j.jugador}`;
@@ -127,7 +127,7 @@ function pintar(root) {
   const selJugador = (valor, onCambio, vacio = "Jugador", d = { partido: V.partido, jugadores: V.jugadores }) => {
     const equipos = d?.partido ? [d.partido.equipo_local, d.partido.equipo_visitante] : [];
     return h("select", { class: "vid-jug", "aria-label": vacio, onchange: (ev) => onCambio(ev.target.value) }, h("option", { value: "", text: vacio }),
-      equipos.map((eq) => h("optgroup", { label: eq }, (d?.jugadores || []).filter((j) => j.equipo === eq).map((j) => h("option", { value: claveJ(j), selected: claveJ(j) === valor || null, text: j.jugador })))));
+      equipos.map((eq) => h("optgroup", { label: eq }, (d?.jugadores || []).filter((j) => j.equipo === eq).map((j) => h("option", { value: claveJ(j), selected: claveJ(j) === valor || null, text: `${j.dorsal ? "#" + j.dorsal + " " : ""}${j.jugador}` })))));
   };
   const selEquipo = (valor, onCambio, vacio = "Equipo", d = { partido: V.partido }) => h("select", { class: "vid-jug", "aria-label": vacio, onchange: (ev) => onCambio(ev.target.value) },
     h("option", { value: "", text: vacio }), (d?.partido ? [d.partido.equipo_local, d.partido.equipo_visitante] : []).map((eq) => h("option", { value: eq, selected: eq === valor || null, text: eq })));

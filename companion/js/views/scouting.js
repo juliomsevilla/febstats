@@ -6,7 +6,7 @@ import { COLS_JUGADOR } from "./jugadores.js";
 import { invoke } from "../api.js";
 import { jugadorKey } from "../state.js";
 
-const X = { filas: null, cats: [], q: "", comp: "", temp: "", edadMin: "", edadMax: "", minMin: "150", perfil: "", rol: "", soloIndice: false, tab: "temporada", ordenes: { temporada: { col: "valoracion", dir: -1 }, tiro: { col: "ppt", dir: -1 }, uso: { col: "uso_pct", dir: -1 }, indice: { col: "indice_final", dir: -1 } }, abierto: null, max: 200 };
+const X = { filas: null, cats: [], q: "", comp: "", temp: "", edadMin: "", edadMax: "", minMin: "150", perfil: "", rol: "", soloIndice: false, tab: "temporada", ordenes: { temporada: { col: "valoracion", dir: -1 }, promedios: { col: "valoracion_prom", dir: -1 }, tiro: { col: "ppt", dir: -1 }, uso: { col: "uso_pct", dir: -1 }, indice: { col: "indice_final", dir: -1 } }, abierto: null, max: 200 };
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const limpio = (g) => String(g || "").replace(/"/g, "");
 
@@ -20,7 +20,7 @@ function edadDe(nac) {
 const idPersona = (r) => r.jugador_id || `${r.jugador}\x01${r.equipo}`; // sin id de la FEB (datos antiguos) se cae al nombre + equipo
 const minPJ = (r) => (r.partidos ? r.minutos_total / r.partidos : null);
 
-const TABS = [["temporada", "Resumen"], ["tiro", "Tiro"], ["uso", "Posesión y reparto"], ["indice", "Índice de Versatilidad"]];
+const TABS = [["temporada", "Totales"], ["promedios", "Por partido"], ["tiro", "Tiro"], ["uso", "Posesión y reparto"], ["indice", "Índice de Versatilidad"]];
 // Las mismas columnas que las pestañas de Jugadores, con la categoría y la edad delante en lugar del dorsal.
 const COLS_ID = [
   { key: "ambito", label: "Categoría", val: (r) => `${r.competicion} ${r.temporada}`, render: (r) => `${r.competicion} · ${r.temporada}${r.n_grupo > 1 ? ` · ${limpio(r.grupo)}` : ""}` },
@@ -118,7 +118,8 @@ function ficha(root) {
   const edad = edadDe(filas.find((r) => r.nacimiento)?.nacimiento);
   const cols = [
     { key: "temporada", label: "Temporada" }, { key: "competicion", label: "Competición" }, { key: "grupo", label: "Grupo", render: (r) => limpio(r.grupo) || "—" }, { key: "equipo", label: "Equipo" },
-    ...COLS_JUGADOR.temporada.filter((c) => ["partidos", "puntos_prom", "reb_tot", "asistencias", "valoracion", "t3_pct", "indice_final", "perfil"].includes(c.key)),
+    ...COLS_JUGADOR.promedios.filter((c) => c.key === "puntos_prom"),
+    ...COLS_JUGADOR.temporada.filter((c) => ["partidos", "reb_tot", "asistencias", "valoracion", "t3_pct", "indice_final", "perfil"].includes(c.key)),
     ...COLS_JUGADOR.uso.filter((c) => ["uso_pct", "rol"].includes(c.key)),
   ];
   const abrir = (r) => { location.hash = `#/jugadores?db=${encodeURIComponent(r.categoria)}&eq=${encodeURIComponent(r.equipo)}&ju=${encodeURIComponent(jugadorKey(r.jugador, r.equipo))}`; };

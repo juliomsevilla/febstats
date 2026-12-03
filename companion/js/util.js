@@ -40,13 +40,17 @@ export const fechaCorta = (f) => (f ? f.slice(0, 10).split("-").reverse().join("
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Tooltip HTML global (reemplaza a los <title> nativos, lentos y sin formato).
-const tipEl = () => document.getElementById("tip");
+let nodoTip = null; // se guarda la referencia: al vaciar un diálogo saldría del documento
+const tipEl = () => (nodoTip ||= document.getElementById("tip"));
 const tactil = () => matchMedia("(hover: none)").matches;
 let tipTimer = 0;
 export const tip = {
   show(html, ev) {
     const t = tipEl();
     t.replaceChildren(html);
+    // un diálogo modal se pinta por encima de todo: el tooltip tiene que ir dentro del que esté abierto
+    const capa = [...document.querySelectorAll("dialog[open]")].pop() || document.body;
+    if (t.parentElement !== capa) capa.append(t);
     t.hidden = false;
     this.move(ev);
     clearTimeout(tipTimer);
@@ -58,7 +62,9 @@ export const tip = {
     let x = ev.clientX + pad, y = ev.clientY + pad;
     if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
     if (y + hh > innerHeight - 8) y = ev.clientY - hh - pad;
-    t.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, y)}px)`;
+    t.style.transform = "none";
+    const o = t.getBoundingClientRect(); // desfase del contenedor cuando está dentro de un diálogo
+    t.style.transform = `translate(${Math.max(8, x) - o.left}px, ${Math.max(8, y) - o.top}px)`;
   },
   hide() { clearTimeout(tipTimer); tipEl().hidden = true; },
 };

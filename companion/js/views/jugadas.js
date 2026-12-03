@@ -5,7 +5,7 @@ import { h, dialogo, vacioMsg, menu } from "../util.js";
 import { invoke, enLocal, MODO, guardarArchivo } from "../api.js";
 import { S, paramHash } from "../state.js";
 import { crearPizarra, svgJugada, aPng } from "../pizarra.js";
-import { FORMACIONES, DEFENSAS, conFormacion, describir, textosAuto, normalizar, vacia } from "../jugada-modelo.js";
+import { FORMACIONES, DEFENSAS, conFormacion, describir, textosAuto, normalizar, vacia, datosJugador, numero } from "../jugada-modelo.js";
 import { formulario, contextoActual, chipsDe, payloadDe, dbDe, CTX_VACIO } from "./vinculo.js";
 import { panelRelacionado, elegirDocumento } from "./relacionado.js";
 import { docsDeJugadas } from "../relaciones.js";
@@ -27,6 +27,15 @@ const estado = (t, mal = false) => { if (refs.estado) { refs.estado.textContent 
 const ctxDe = (j) => ({ temporada: j.temporada || "", grupo: j.grupo || "", partido: j.partido || "", partido_txt: j.partido_txt || "", equipo: j.equipo || "", equipo_txt: j.equipo_txt || "", jugador: j.jugador || "", jugador_txt: j.jugador_txt || "" });
 
 // ---------- datos ----------
+// El apellido y el dorsal de cada jugador asignado se releen al abrir: así valen los cambios hechos en su ficha.
+async function conFicha(j, datos) {
+  const D = await payloadDe(await dbDe(ctxDe(j))).catch(() => null);
+  if (D) for (const p of datos.pasos) for (const f of p.fichas) {
+    const r = f.jugador && D.jugadores.find((x) => String(x.jugador_id || x.jugador) === f.jugador && (!j.equipo || (x.equipo_id || x.equipo) === j.equipo));
+    if (r) Object.assign(f, datosJugador(r));
+  }
+  return datos;
+}
 async function refrescar() { P.lista = (await invoke("listar_jugadas").catch(() => [])) || []; }
 const entradaDe = (id) => P.entradas.get(id);
 async function guardar(e, forzar = false) {
@@ -95,7 +104,7 @@ async function abrir(id, recargar = false) {
   let e = entradaDe(id);
   if (!e || recargar) {
     const j = P.lista.find((x) => x.id === id); if (!j) throw new Error("Esa jugada ya no existe.");
-    let datos; try { datos = normalizar(JSON.parse(j.datos)); } catch { datos = vacia(); }
+    let datos; try { datos = await conFicha(j, normalizar(JSON.parse(j.datos))); } catch { datos = vacia(); }
     e = { j: { ...j, datos: undefined }, datos, guardado: JSON.stringify(datos), sucia: false }; P.entradas.set(id, e);
   }
   P.sel = id; P.seleccion = null;
@@ -173,14 +182,14 @@ async function cabeceraHoja(j, d) {
   const img = async (ref, clase) => { const src = await fuenteImagen(ref).catch(() => null); return src ? `<img class="${clase}" src="${esc(src)}" alt="" onerror="this.remove()">` : ""; };
   const escudo = j.equipo_txt ? await img(refEquipo(j.equipo_txt, j.equipo), "hj-escudo") : "";
   const asignados = new Map(); for (const p of d.pasos) for (const f of p.fichas) if (f.jugador) asignados.set(f.id, f);
-  const caras = await Promise.all([...asignados.values()].map(async (f) => `<li>${await img(refJugador(f.jugador_txt, j.equipo_txt, f.jugador), "hj-cara")}<span><b${f.tipo === "df" ? ' class="rival"' : ""}>${esc(f.etiqueta)}</b> ${esc(f.jugador_txt || "")}</span></li>`));
+  const caras = await Promise.all([...asignados.values()].map(async (f) => `<li>${await img(refJugador(f.jugador_txt, j.equipo_txt, f.jugador), "hj-cara")}<span><b${f.tipo === "df" ? ' class="rival"' : ""}>${esc(numero(f))}</b> ${esc(f.jugador_ape || f.jugador_txt || "")}</span></li>`));
   return `<header class="hj-cab">${escudo}<div><h1>${esc(j.titulo)}</h1><p class="hj-v">${esc(chipsDe(ctxDe(j)).join(" · "))}${j.coleccion ? ` · ${esc(j.coleccion)}` : ""}</p></div></header>${caras.length ? `<ul class="hj-jug">${caras.join("")}</ul>` : ""}`;
 }
 /** Hoja HTML de una o varias jugadas, tres croquis por fila. Debajo de cada uno, la nota escrita (siempre) y el texto predefinido (opcional). */
 async function hojaHtml(js, titulo, conAuto) {
   let libs = false; const trozos = [];
   for (const j of js) {
-    let d; try { d = normalizar(JSON.parse(j.datos)); } catch { continue; }
+    let d; try { d = await conFicha(j, normalizar(JSON.parse(j.datos))); } catch { continue; }
     const auto = conAuto ? textosAuto(d) : [];
     const svgs = d.pasos.map((p, i) => `<figure><div class="hj-img">${new XMLSerializer().serializeToString(svgJugada(d, i, { jugadores: true }))}</div><figcaption><b>${esc(p.nombre)}</b>${p.nota ? `<p class="hj-nota">${esc(p.nota)}</p>` : ""}${auto[i] ? `<p class="hj-auto">${esc(auto[i])}</p>` : ""}</figcaption></figure>`).join("");
     let desc = ""; if (j.descripcion) { try { if (!libs) { await cargarLibs(); libs = true; } const tmp = document.createElement("div"); tmp.innerHTML = renderizar(j.descripcion); desc = tmp.innerHTML; } catch { desc = `<p>${esc(j.descripcion)}</p>`; } }
@@ -263,8 +272,8 @@ async function pintarPanel() {
       const f = s0.ficha; const D = await payloadDe(await dbDe(ctxDe(e.j)));
       const jug = (D?.jugadores || []).filter((j) => !e.j.equipo || (j.equipo_id || j.equipo) === e.j.equipo).sort((a, b) => a.jugador.localeCompare(b.jugador, "es"));
       cuerpo.append(h("div", { class: "campo" }, h("label", { text: `Ficha ${f.etiqueta} (${f.tipo === "of" ? "ataque" : "defensa"})` }),
-        EDITABLE ? h("select", { onchange: (ev) => { const j = jug.find((x) => (x.jugador_id || x.jugador) === ev.target.value); P.pz.asignarJugador(f.id, j ? ev.target.value : "", j?.jugador || ""); pintarPanel(); } },
-          [["", e.j.equipo ? "Sin jugador asignado" : "Vincula la jugada a un equipo para asignar jugadores"], ...jug.map((j) => [j.jugador_id || j.jugador, j.jugador])].map(([v, t]) => h("option", { value: v, selected: v === (f.jugador || "") || null }, t))) : h("p", { text: f.jugador_txt || "Sin jugador asignado" })),
+        EDITABLE ? h("select", { onchange: (ev) => { const j = jug.find((x) => (x.jugador_id || x.jugador) === ev.target.value); P.pz.asignarJugador(f.id, j ? ev.target.value : "", j && datosJugador(j)); pintarPanel(); } },
+          [["", e.j.equipo ? "Sin jugador asignado" : "Vincula la jugada a un equipo para asignar jugadores"], ...jug.map((j) => [j.jugador_id || j.jugador, `${j.dorsal ? "#" + j.dorsal + " " : ""}${j.jugador}`])].map(([v, t]) => h("option", { value: v, selected: v === (f.jugador || "") || null }, t))) : h("p", { text: f.jugador_txt ? `#${numero(f)} ${f.jugador_txt}` : "Sin jugador asignado" })),
         h("p", { class: "nt-vacio", text: "El jugador asignado aparece bajo la ficha y el asistente sabe quién ejecuta cada posición." }));
     } else {
       const t = s0.trazo;
@@ -356,6 +365,6 @@ export async function vistaPlaybook(root) {
   if (P.sel && !P.lista.some((j) => j.id === P.sel)) P.sel = null;
   if (P.sel && innerWidth <= 900) P.lado = false;
   if (!P.sel && P.lista.length && !P.entradas.size) P.sel = null;
-  if (P.sel) { const j = P.lista.find((x) => x.id === P.sel); if (j && !entradaDe(P.sel)) { try { let datos; try { datos = normalizar(JSON.parse(j.datos)); } catch { datos = vacia(); } P.entradas.set(j.id, { j: { ...j, datos: undefined }, datos, guardado: JSON.stringify(datos), sucia: false }); } catch { P.sel = null; } } }
+  if (P.sel) { const j = P.lista.find((x) => x.id === P.sel); if (j && !entradaDe(P.sel)) { try { let datos; try { datos = await conFicha(j, normalizar(JSON.parse(j.datos))); } catch { datos = vacia(); } P.entradas.set(j.id, { j: { ...j, datos: undefined }, datos, guardado: JSON.stringify(datos), sucia: false }); } catch { P.sel = null; } } }
   pintar();
 }

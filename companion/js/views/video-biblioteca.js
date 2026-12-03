@@ -5,6 +5,7 @@ import { fmt, videoEl, cargarEnlazables, pintarEnlaces } from "./video-comun.js"
 import { elegirDocumento } from "./relacionado.js";
 import { avisarMKV, necesitaConversion } from "./video-conv.js";
 import { payloadDe, textoPartido, etiquetaGrupo } from "./vinculo.js";
+import { elegirEquipos, equiposDe } from "./video-equipos.js";
 
 const B = { busqueda: "", vinculando: null };
 const plegar = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -19,7 +20,8 @@ export async function vistaBiblioteca(root) {
     const ruta = await elegirVideo(); if (!ruta) return;
     try {
       if (necesitaConversion({ ruta })) { avisarMKV(ruta); return; }
-      await invoke("anadir_video", { ruta, titulo: null }); B.busqueda = ""; await recargar();
+      const nuevo = await invoke("anadir_video", { ruta, titulo: null }); B.busqueda = ""; await recargar();
+      if (grupos.length && nuevo && !equiposDe(nuevo).length && !nuevo.partido_id) await elegirEquipos(nuevo, grupos, recargar);
     } catch (x) { error(x); }
   };
   const borrar = (v) => {
@@ -57,10 +59,15 @@ export async function vistaBiblioteca(root) {
     const vinculo = h("span", { class: "vbib-vinculo" });
     panelPartido(vinculo, v, grupos, recargar).catch(error);
 
+    const equipos = equiposDe(v);
+    const asignados = h("div", { class: "vbib-vinculo" }, equipos.map((n) => h("span", { class: "vid-chip-s", text: n })),
+      h("button", { type: "button", class: "btn peq", onclick: () => elegirEquipos(v, grupos, recargar).catch(error) }, equipos.length ? "👥 Cambiar equipos" : "👥 Asignar equipos…"),
+      !equipos.length && !v.partido_id ? h("span", { class: "vid-ayuda", text: "Sin equipo ni partido" }) : null);
+
     return h("article", { class: "card vbib-card" }, previa,
       h("div", { class: "vbib-cuerpo" }, titulo,
         h("div", { class: "vbib-meta", text: `Añadido el ${fechaCorta(v.creado)}` }),
-        desc, enlaces, h("div", { class: "vbib-vinculo" }, vinculo, h("span", { class: "vbib-marcas", text: `Marcas de vídeo: ${v.n_eventos}` })),
+        desc, enlaces, asignados, h("div", { class: "vbib-vinculo" }, vinculo, h("span", { class: "vbib-marcas", text: `Marcas de vídeo: ${v.n_eventos}` })),
         v.existe === false ? h("div", { class: "vid-falta" }, h("span", { text: `No encuentro el archivo (${v.ruta}). Tus jugadas se conservan.` }),
           h("button", { type: "button", class: "btn peq", onclick: async () => { const r = await elegirVideo(); if (!r) return; if (necesitaConversion({ ruta: r })) { avisarMKV(r); return; } try { await invoke("relocalizar_video", { id: v.id, ruta: r }); await recargar(); } catch (x) { error(x); } } }, "Localizar archivo…")) : null,
         mkv && v.existe !== false ? h("div", { class: "vid-falta" }, h("span", { text: "Este MKV no se puede reproducir. Conviértelo y elige aquí la copia: tus jugadas se conservan." }),

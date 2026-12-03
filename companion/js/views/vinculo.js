@@ -8,6 +8,7 @@ import { S, leerHash, equipoEnFoco, nombreDeKey, equipoDeKey } from "../state.js
 export const CTX_VACIO = { temporada: "", grupo: "", partido: "", partido_txt: "", equipo: "", equipo_txt: "", jugador: "", jugador_txt: "" };
 const cache = new Map();
 
+export const olvidarPayloads = () => cache.clear();
 /** Datos (payload) de un grupo; el que está abierto en la aplicación se reutiliza. */
 export async function payloadDe(db) {
   if (!db) return null;

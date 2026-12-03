@@ -16,6 +16,8 @@ export async function cargarEnlazables() {
   const [ns, js] = await Promise.all([invoke("notas_listar").catch(() => []), invoke("listar_jugadas").catch(() => [])]);
   return [...docsDeNotas(ns), ...docsDeJugadas(js)];
 }
+/** Sistemas del Playbook de una marca: el vinculado y los citados en su nota (las notas antiguas o escritas a mano solo tienen la mención). */
+export const sistemasDe = (m) => [...new Set([String(m.jugada_id || ""), ...menciones(m.nota).filter((x) => x.startsWith("jugada:")).map((x) => x.slice(7).trim())].filter(Boolean))];
 /** `enVentana`: abre la nota o jugada en otra ventana (solo app del Mac) para consultarla sin perder el sitio del vídeo. */
 export const abrirEnVentana = (hash, titulo) => invoke("abrir_ventana", { ruta: hash, titulo }).catch(() => { location.hash = hash; });
 export const pintarEnlaces = (caja, docs, txt, enVentana = false) => caja.replaceChildren(...menciones(txt).map((m) => { const d = docs.find((x) => apunta(x, m));

@@ -8,9 +8,11 @@ import { scatter } from "../charts/scatter.js";
 import { radar } from "../charts/radar.js";
 import { botonCSV, nombreArchivo } from "../export.js";
 import { avanzadasFila } from "../metricas.js";
+import { partirNombre } from "../jugada-modelo.js";
+import { olvidarPayloads } from "./vinculo.js";
 import { conImagenes, nombreJugador, nombreEquipo, foto, refJugador, botonImagen } from "../imagenes.js";
 
-const J = { orden: { col: "puntos", dir: -1 }, ordenIdx: { col: "indice_final", dir: -1 }, ordenPJ: { col: "fecha", dir: 1 }, ordenBox: { col: "puntos", dir: -1 }, ordenTiro: { col: "ppt", dir: -1 }, ordenUso: { col: "uso_pct", dir: -1 }, radarA: "", radarB: "", q: "", tab: "temporada" };
+const J = { orden: { col: "puntos", dir: -1 }, ordenIdx: { col: "indice_final", dir: -1 }, ordenPJ: { col: "fecha", dir: 1 }, ordenProm: { col: "puntos_prom", dir: -1 }, ordenBox: { col: "puntos", dir: -1 }, ordenTiro: { col: "ppt", dir: -1 }, ordenUso: { col: "uso_pct", dir: -1 }, radarA: "", radarB: "", q: "", tab: "temporada" };
 const T = (key, label, extra = {}) => ({ key, label, title: AYUDA[key], ...extra });
 const idx100 = (r) => (r.muestra_insuficiente || r.indice_final == null ? null : r.indice_final * 100);
 const celdaIdx = (r) => (idx100(r) == null ? h("span", { class: "pill", title: "Menos de 30 tiros de campo: fuera del ranking", text: "—" })
@@ -19,14 +21,23 @@ const perfil = (r) => (r.perfil ? h("span", { class: "pill", text: r.perfil }) :
 
 const ts100 = (r) => (r.ts_pct == null ? null : r.ts_pct * 100);
 const porPJ = (k) => (r) => (r.partidos ? (r[k] ?? 0) / r.partidos : null);
-const COLS_TEMP = [
+const BASE = [
   T("jugador", "Jugador", { render: nombreJugador }), T("equipo", "Equipo", { render: (r) => nombreEquipo(r.equipo, r) }), T("dorsal", "#", { sec: true, num: true, val: (r) => parseInt(r.dorsal, 10) || 0, fmt: null, render: (r) => r.dorsal ?? "—" }),
-  T("partidos", "PJ", { num: true }), T("minutos_total", "Min", { sec: true, num: true, fmt: f0 }), T("puntos", "Pts", { sec: true, num: true, fmt: f0 }), T("puntos_prom", "Pts/PJ", { num: true, fmt: f1 }),
-  T("reb_tot", "Reb", { num: true }), T("reb_of_prom", "RO/PJ", { num: true, val: porPJ("reb_of"), fmt: f1 }), T("reb_def_prom", "RD/PJ", { num: true, val: porPJ("reb_def"), fmt: f1 }),
-  T("asistencias", "Ast", { num: true }), T("recuperaciones", "Rec", { sec: true, num: true }), T("perdidas", "Per", { sec: true, num: true }), T("valoracion", "Val", { num: true }),
+  T("partidos", "PJ", { num: true }),
+];
+const COLS_PCT = [
   T("tc_pct", "TC%", { num: true, fmt: fpct }), T("t2_pct", "T2%", { sec: true, num: true, fmt: fpct }), T("t3_pct", "T3%", { num: true, fmt: fpct }), T("tl_pct", "TL%", { num: true, fmt: fpct }),
   T("ts_pct", "TS%", { num: true, val: ts100, fmt: fpct }), T("uso_pct", "Uso", { num: true, fmt: fpct }),
   T("indice_final", "Índice", { num: true, val: idx100, render: celdaIdx, title: AYUDA.indice_final }), T("perfil", "Perfil", { render: perfil }),
+];
+const COLS_TEMP = [...BASE,
+  T("minutos_total", "Min", { num: true, fmt: f0 }), T("puntos", "Pts", { num: true, fmt: f0 }), T("reb_tot", "Reb", { num: true }), T("reb_of", "RO", { sec: true, num: true }), T("reb_def", "RD", { sec: true, num: true }),
+  T("asistencias", "Ast", { num: true }), T("recuperaciones", "Rec", { num: true }), T("perdidas", "Per", { num: true }), T("valoracion", "Val", { num: true }), ...COLS_PCT,
+];
+const media = (key, label, de) => ({ key, label, title: `${AYUDA[de] || label} (media por partido)`, num: true, val: porPJ(de), fmt: f1 });
+const COLS_PROM = [...BASE,
+  media("min_prom", "Min/PJ", "minutos_total"), media("puntos_prom", "Pts/PJ", "puntos"), media("reb_tot_prom", "Reb/PJ", "reb_tot"), media("reb_of_prom", "RO/PJ", "reb_of"), media("reb_def_prom", "RD/PJ", "reb_def"),
+  media("asistencias_prom", "Ast/PJ", "asistencias"), media("recuperaciones_prom", "Rec/PJ", "recuperaciones"), media("perdidas_prom", "Per/PJ", "perdidas"), media("valoracion_prom", "Val/PJ", "valoracion"), ...COLS_PCT,
 ];
 const COLS_IDX = [
   T("jugador", "Jugador", { render: nombreJugador }), T("equipo", "Equipo", { render: (r) => nombreEquipo(r.equipo, r) }), T("dorsal", "#", { sec: true, num: true, val: (r) => parseInt(r.dorsal, 10) || 0, render: (r) => r.dorsal ?? "—" }), T("partidos", "PJ", { num: true }),
@@ -52,14 +63,15 @@ const COLS_BOX = [
 const conAvanzadas = (r) => ({ ...r, ...avanzadasFila(S.data, r) });
 
 /** Columnas de las pestañas de jugadores, reutilizadas por Scouting (mismas filas: jugador de temporada con sus métricas). */
-export const COLS_JUGADOR = { temporada: COLS_TEMP, tiro: COLS_TIRO, uso: COLS_USO, indice: COLS_IDX };
+export const COLS_JUGADOR = { temporada: COLS_TEMP, promedios: COLS_PROM, tiro: COLS_TIRO, uso: COLS_USO, indice: COLS_IDX };
 
 export function vistaJugadores(root, f) {
   const foco = equipoEnFoco(f), rerender = () => vistaJugadores(root, f);
   const norm = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   root.replaceChildren(h("div", { class: "titulo" }, h("h1", { text: "Jugadores" }), h("p", { text: foco || "Todos los equipos del grupo" })));
-  root.append(h("div", { class: "card" }, tabsBar([["temporada", "Resumen"], ["tiro", "Tiro"], ["uso", "Posesión y reparto"], ["dispersion", "Uso vs eficiencia"], ["radar", "Radar"], ["indice", "Índice de Versatilidad"], ["info", "Qué significa"]], J.tab, (v) => { J.tab = v; rerender(); }),
+  root.append(h("div", { class: "card" }, tabsBar([["temporada", "Totales"], ["promedios", "Por partido"], ["tiro", "Tiro"], ["uso", "Posesión y reparto"], ["dispersion", "Uso vs eficiencia"], ["radar", "Radar"], ["indice", "Índice de Versatilidad"], ["info", "Qué significa"]], J.tab, (v) => { J.tab = v; rerender(); }),
     J.tab === "info" ? explicacion() : J.tab === "indice" ? panelIndice(f, foco, rerender) : J.tab === "tiro" ? panelTabla("tiro", COLS_TIRO, "ordenTiro", "Tiro y eficiencia", "puntos por tiro y porcentajes", f, foco, rerender, norm)
+      : J.tab === "promedios" && !f.ju && !f.pa ? panelTabla("promedios", COLS_PROM, "ordenProm", "Medias por partido", "totales divididos entre los partidos jugados", f, foco, rerender, norm)
       : J.tab === "uso" ? panelTabla("uso", COLS_USO, "ordenUso", "Posesión y reparto de tiros", "uso de posesión, eficiencia y peso en los tiros del equipo", f, foco, rerender, norm)
       : J.tab === "dispersion" ? panelDispersion(f, foco) : J.tab === "radar" ? panelRadar(f, foco, rerender) : panelStats(f, foco, rerender, norm)));
 }
@@ -210,8 +222,8 @@ function explicacion() {
   const parte = (titulo, texto, ...items) => [h("h3", { text: titulo }), texto ? h("p", { text: texto }) : null, items.length ? h("ul", null, items) : null];
   return h("div", { class: "explica" },
     h("h2", { text: "Qué significa cada cosa" }),
-    h("p", { text: "«El grupo» es lo que estás viendo: un grupo o, si eliges toda la categoría, la categoría entera. Al filtrar un jugador, Resumen pasa a mostrar sus partidos; al filtrar un partido, su acta. Pulsa un jugador para filtrarlo." }),
-    ...parte("Resumen", "Totales de la temporada, salvo Pts/PJ (media por partido).",
+    h("p", { text: "«El grupo» es lo que estás viendo: un grupo o, si eliges toda la categoría, la categoría entera. Al filtrar un jugador, Totales pasa a mostrar sus partidos; al filtrar un partido, su acta. Pulsa un jugador para filtrarlo." }),
+    ...parte("Totales y Por partido", "Totales suma toda la temporada; Por partido divide esos totales entre los partidos jugados.",
       li("PJ, Min, Pts", "partidos, minutos y puntos."), li("Reb, Ast, Rec, Per", "rebotes, asistencias, recuperaciones y pérdidas."), li("Val", AYUDA.valoracion),
       li("TC% / T2% / T3% / TL%", "acierto en tiros de campo, de 2, triples y libres."), li("TS%", "true shooting: puntos / (2 × (tiros de campo + 0,44 × tiros libres))."),
       li("Uso (USG%)", "porcentaje de las posesiones del equipo que acaba el jugador mientras está en pista: 100 × ((TC + 0,44 × TL + pérdidas) × minutos del equipo / 5) / (minutos del jugador × (TC + 0,44 × TL + pérdidas del equipo)). Lo normal, con 5 en pista, es 20 %."),
@@ -261,18 +273,24 @@ const POSICIONES = { base: "Base", escolta: "Escolta", alero: "Alero", "ala-pivo
 
 /** Nombre y dorsal propios: se guardan por id de la FEB, así que las descargas nuevas no los pisan. */
 function editarPropios(j, dlg) {
-  const nombre = h("input", { type: "text", value: j.jugador, style: { width: "100%" } }), dorsal = h("input", { type: "text", value: j.dorsal ?? "", inputmode: "numeric", style: { width: "6rem" } });
+  const feb = j.jugador_feb || j.jugador;
+  const partes = j.apellidos ? { nombre: j.jugador.slice(0, -j.apellidos.length).trim(), apellidos: j.apellidos } : partirNombre(j.jugador);
+  const nombre = h("input", { type: "text", value: partes.nombre, style: { width: "100%" } }), apellidos = h("input", { type: "text", value: partes.apellidos, style: { width: "100%" } }), dorsal = h("input", { type: "text", value: j.dorsal ?? "", inputmode: "numeric", style: { width: "6rem" } });
   const posicion = h("select", { "aria-label": "Posición habitual" }, h("option", { value: "", text: "—" }), Object.entries(POSICIONES).map(([k, t]) => h("option", { value: k, selected: j.posicion === k || null, text: t })));
   const guardar = async (vacio) => {
     try {
-      await invoke("guardar_jugador_propio", { jugadorId: j.jugador_id, nombre: vacio ? null : nombre.value, dorsal: vacio ? null : dorsal.value, posicion: posicion.value || null });
-      const nuevo = vacio ? (j.jugador_feb || j.jugador) : (nombre.value.trim() || j.jugador_feb || j.jugador);
+      const completo = `${nombre.value.trim()} ${apellidos.value.trim()}`.trim(), deFeb = vacio || completo === feb;
+      const num = vacio ? "" : dorsal.value.trim();
+      await invoke("guardar_jugador_propio", { jugadorId: j.jugador_id, nombre: deFeb ? null : nombre.value, apellidos: deFeb ? null : apellidos.value,
+        dorsal: num && num !== String(j.dorsal_feb ?? j.dorsal ?? "") ? num : null, posicion: posicion.value || null, equipo: j.equipo, temporada: S.data.temporada });
+      const nuevo = deFeb ? feb : completo || feb;
+      olvidarPayloads();
       const f = leerHash().f; dlg.close(); S.data = null;
       ir({ f: { ju: f.ju === jugadorKey(j.jugador, j.equipo) ? jugadorKey(nuevo, j.equipo) : f.ju } });
     } catch (x) { dialogo("No se pudo guardar", h("p", { text: String(x.message || x) })); }
   };
   dialogo("Nombre y dorsal", h("div", { class: "nt-form" },
     h("p", { text: `En la FEB: ${j.jugador_feb || j.jugador}. Se verá así en toda la app; los datos de la FEB no se tocan.` }),
-    h("label", null, "Nombre ", nombre), h("label", null, "Dorsal ", dorsal), h("label", null, "Posición habitual ", posicion), h("p", { class: "vid-ayuda", text: "En el vídeo cada partido hereda esta posición y puede cambiarla sin afectar a la ficha." }),
+    h("label", null, "Nombre ", nombre), h("label", null, "Apellidos ", apellidos), h("label", null, "Dorsal ", dorsal), h("p", { class: "vid-ayuda", text: `El dorsal vale solo para ${j.equipo} en la temporada ${S.data.temporada}; el resto de datos, para cualquier equipo y año.` }), h("label", null, "Posición habitual ", posicion), h("p", { class: "vid-ayuda", text: "En el vídeo cada partido hereda esta posición; allí se puede cambiar solo para ese partido." }),
     h("div", { class: "nt-acciones" }, h("button", { type: "button", class: "btn fantasma", onclick: () => guardar(true) }, "Volver al nombre y dorsal de la FEB"), h("button", { type: "button", class: "btn primario", onclick: () => guardar(false) }, "Guardar"))));
 }

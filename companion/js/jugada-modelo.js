@@ -22,6 +22,29 @@ export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export function pasoVacio(nombre = "Paso 1") { return { nombre, fichas: [], balon: null, trazos: [] }; }
 export function vacia(pista = "media") { return { v: 1, pista: pista === "completa" ? "completa" : "media", pasos: [pasoVacio()] }; }
 
+// ---------- jugador asignado a una ficha ----------
+const PARTICULAS = new Set(["de", "del", "la", "las", "los", "da", "das", "do", "dos", "van", "von", "der", "den", "san", "santa"]);
+const capital = (p, i) => (p !== p.toUpperCase() && p !== p.toLowerCase() ? p : i && PARTICULAS.has(p.toLowerCase()) ? p.toLowerCase() : p.toLowerCase().replace(/(^|[-'’])(\p{L})/gu, (_, s, l) => s + l.toUpperCase()));
+const palabras = (t) => String(t || "").replace(/\s*-\s*/g, "-").trim().split(/\s+/).filter(Boolean);
+/** Separa nombre y apellidos. La FEB da «M. LAMELA ORTIZ»; sin iniciales se supone «Nombre Apellido1 Apellido2». */
+export function partirNombre(completo) {
+  const p = palabras(completo);
+  let i = 0; while (i < p.length - 1 && /^(\p{L}\.)+$|^\p{L}$/u.test(p[i])) i++;
+  if (!i && p.length > 1) i = p.length > 2 ? p.length - 2 : 1;
+  while (i > 1 && PARTICULAS.has(p[i - 1].toLowerCase())) i--;
+  return { nombre: p.slice(0, i).join(" "), apellidos: p.slice(i).join(" ") };
+}
+/** Primer apellido (con sus partículas: «De los Santos»). `apellidos`: los de la ficha, si se han informado. */
+export function primerApellido(completo, apellidos) {
+  const p = palabras(apellidos || partirNombre(completo).apellidos);
+  let i = 0; while (i < p.length - 1 && PARTICULAS.has(p[i].toLowerCase())) i++;
+  return p.slice(0, i + 1).map(capital).join(" ");
+}
+/** Lo que se guarda en la ficha de la pizarra al asignarle un jugador (fila de `jugadores` del payload). */
+export const datosJugador = (r) => ({ jugador_txt: r.jugador, jugador_ape: primerApellido(r.jugador, r.apellidos), dorsal: String(r.dorsal ?? "").trim() });
+/** Número del círculo: el dorsal del jugador asignado; sin él, el de la posición. */
+export const numero = (f) => (f.jugador && f.dorsal) || f.etiqueta;
+
 /** Datos válidos: rellena lo que falte y descarta lo que no sea del modelo (protege de JSON importado a mano). */
 export function normalizar(d) {
   const o = { v: 1, pista: d && d.pista === "completa" ? "completa" : "media", pasos: [] };
@@ -29,7 +52,7 @@ export function normalizar(d) {
   const num = (n, def) => (Number.isFinite(+n) ? +n : def);
   const pt = (p, def) => (Array.isArray(p) && p.length >= 2 ? [num(p[0], def[0]), num(p[1], def[1])] : def);
   pasos.forEach((p, i) => {
-    const fichas = (p.fichas || []).filter((f) => f && f.id && (f.tipo === "of" || f.tipo === "df")).map((f) => ({ id: String(f.id), tipo: f.tipo, x: num(f.x, 7), y: num(f.y, 7.5), etiqueta: String(f.etiqueta ?? ""), ...(f.jugador ? { jugador: String(f.jugador), jugador_txt: String(f.jugador_txt || "") } : {}) }));
+    const fichas = (p.fichas || []).filter((f) => f && f.id && (f.tipo === "of" || f.tipo === "df")).map((f) => ({ id: String(f.id), tipo: f.tipo, x: num(f.x, 7), y: num(f.y, 7.5), etiqueta: String(f.etiqueta ?? ""), ...(f.jugador ? { jugador: String(f.jugador), jugador_txt: String(f.jugador_txt || ""), ...(f.jugador_ape ? { jugador_ape: String(f.jugador_ape) } : {}), ...(f.dorsal ? { dorsal: String(f.dorsal) } : {}) } : {}) }));
     const ids = new Set(fichas.map((f) => f.id));
     const trazos = (p.trazos || []).filter((t) => t && TIPOS_TRAZO.includes(t.tipo)).map((t) => {
       const p0 = pt(t.p0, [0, 0]), p1 = pt(t.p1, p0);
@@ -146,7 +169,7 @@ export function zonaTexto(x, y) {
   if (dAro >= R3 - 0.2) return lado === "centro" ? "perímetro frontal (por encima del triple)" : `ala ${lado} (perímetro)`;
   return lado === "centro" ? "media distancia, centro" : `media distancia, lado ${lado === "izquierda" ? "izquierdo" : "derecho"}`;
 }
-const nombre = (f) => (f ? (f.tipo === "df" ? `el defensor ${f.etiqueta}` : `el ${f.etiqueta}`) : "un jugador");
+const nombre = (f) => (f ? (f.tipo === "df" ? `el defensor ${numero(f)}` : `el ${numero(f)}`) : "un jugador");
 const cerca = (p, fichas, tipo, max = 1.4) => fichas.filter((f) => f.tipo === tipo && dist([f.x, f.y], p) <= max).sort((a, b) => dist([a.x, a.y], p) - dist([b.x, b.y], p))[0];
 /** «Paso 1: …» frase por acción (más la nota escrita por el entrenador); en el primer paso, las posiciones de partida. */
 export function describir(d) {
@@ -160,7 +183,7 @@ export function textosAuto(d) {
     const fr = [];
     if (k === 0) {
       const of = p.fichas.filter((f) => f.tipo === "of").sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, "es", { numeric: true }));
-      if (of.length) fr.push("Posiciones de ataque: " + of.map((f) => `${f.etiqueta} ${zonaTexto(f.x, f.y)}`).join("; "));
+      if (of.length) fr.push("Posiciones de ataque: " + of.map((f) => `${numero(f)} ${zonaTexto(f.x, f.y)}`).join("; "));
       const df = p.fichas.filter((f) => f.tipo === "df"); if (df.length) fr.push(`Defensa: ${df.length} defensores`);
       const b = por(p.balon); if (b) fr.push(`Balón: ${nombre(b)}`);
     }
