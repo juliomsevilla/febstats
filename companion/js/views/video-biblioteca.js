@@ -1,5 +1,5 @@
 // Portada de «Vídeo»: los vídeos trabajados, con vista previa, descripción, enlaces (partido FEB, notas y jugadas) y borrado.
-import { h, vacioMsg, dialogo, fechaCorta } from "../util.js";
+import { h, vacioMsg, dialogo, fechaCorta, icono } from "../util.js";
 import { invoke, elegirVideo } from "../api.js";
 import { fmt, videoEl, cargarEnlazables, pintarEnlaces } from "./video-comun.js";
 import { elegirDocumento } from "./relacionado.js";
@@ -39,7 +39,7 @@ export async function vistaBiblioteca(root) {
     const pintarPrevia = () => previa.replaceChildren(v.existe === false ? h("span", { class: "vbib-sin", text: "Archivo no encontrado" })
       : mkv ? h("span", { class: "vbib-sin", text: "MKV: conviértelo a MP4" })
       : h("button", { type: "button", class: "vbib-play", title: "Vista previa", "aria-label": `Vista previa de ${v.titulo}`, onclick: () => { const el = videoEl(v, { controls: true, autoplay: true }); previa.replaceChildren(el); } },
-        v.miniatura ? h("img", { src: v.miniatura, alt: "" }) : null, h("span", { class: "vbib-tri", text: "▶" })),
+        v.miniatura ? h("img", { src: v.miniatura, alt: "" }) : null, h("span", { class: "vbib-tri" }, icono("play"))),
       v.duracion ? h("span", { class: "vbib-dur", text: fmt(v.duracion) }) : "");
     pintarPrevia();
     v.__previa = () => { if (!previa.querySelector("video")) pintarPrevia(); };
@@ -52,16 +52,16 @@ export async function vistaBiblioteca(root) {
     const desc = h("textarea", { class: "vbib-desc", rows: 3, placeholder: "Descripción: qué contiene, qué buscar…", "aria-label": "Descripción", onchange: () => guardarDesc() }, v.descripcion || "");
     const guardarDesc = async () => { v.descripcion = desc.value; await invoke("actualizar_video", { id: v.id, datos: { descripcion: v.descripcion } }).catch(error); pintarEnlaces(enlaces, docs, v.descripcion); };
     pintarEnlaces(enlaces, docs, v.descripcion);
-    const enlazar = (tipo, texto) => h("button", { type: "button", class: "btn peq", onclick: async () => {
+    const enlazar = (tipo, ico, texto) => h("button", { type: "button", class: "btn peq", onclick: async () => {
       const m = await elegirDocumento({ tipos: [tipo] }); if (!m) return;
-      desc.value = `${desc.value} ${m}`.trim(); await guardarDesc(); } }, texto);
+      desc.value = `${desc.value} ${m}`.trim(); await guardarDesc(); } }, icono(ico), texto);
 
     const vinculo = h("span", { class: "vbib-vinculo" });
     panelPartido(vinculo, v, grupos, recargar).catch(error);
 
     const equipos = equiposDe(v);
     const asignados = h("div", { class: "vbib-vinculo" }, equipos.map((n) => h("span", { class: "vid-chip-s", text: n })),
-      h("button", { type: "button", class: "btn peq", onclick: () => elegirEquipos(v, grupos, recargar).catch(error) }, equipos.length ? "👥 Cambiar equipos" : "👥 Asignar equipos…"),
+      h("button", { type: "button", class: "btn peq", onclick: () => elegirEquipos(v, grupos, recargar).catch(error) }, icono("equipos"), equipos.length ? "Cambiar equipos" : "Asignar equipos…"),
       !equipos.length && !v.partido_id ? h("span", { class: "vid-ayuda", text: "Sin equipo ni partido" }) : null);
 
     return h("article", { class: "card vbib-card" }, previa,
@@ -73,7 +73,7 @@ export async function vistaBiblioteca(root) {
         mkv && v.existe !== false ? h("div", { class: "vid-falta" }, h("span", { text: "Este MKV no se puede reproducir. Conviértelo y elige aquí la copia: tus jugadas se conservan." }),
           h("button", { type: "button", class: "btn peq", onclick: () => avisarMKV(v.ruta) }, "Convertir…"),
           h("button", { type: "button", class: "btn peq", onclick: async () => { const r = await elegirVideo(); if (!r) return; if (necesitaConversion({ ruta: r })) { avisarMKV(r); return; } try { await invoke("relocalizar_video", { id: v.id, ruta: r }); await invoke("actualizar_video", { id: v.id, datos: { miniatura: null } }).catch(() => {}); await recargar(); } catch (x) { error(x); } } }, "Elegir la copia…")) : null,
-        h("div", { class: "vbib-acc" }, mkv && v.existe !== false ? null : h("a", { class: "btn primario peq", href: abrir }, "✂️ Editar jugadas"), enlazar("jugada", "🏀 Enlazar jugada"), enlazar("nota", "📝 Enlazar nota"),
+        h("div", { class: "vbib-acc" }, mkv && v.existe !== false ? null : h("a", { class: "btn primario peq", href: abrir }, icono("tijeras"), "Editar jugadas"), enlazar("jugada", "tactica", "Enlazar táctica"), enlazar("nota", "notas", "Enlazar nota"),
           h("button", { type: "button", class: "btn peq fantasma vbib-borrar", onclick: () => borrar(v) }, "Eliminar"))));
   };
 
@@ -86,7 +86,7 @@ export async function vistaBiblioteca(root) {
   if (window.__quitarAtajos) window.__quitarAtajos();
   root.replaceChildren(
     h("div", { class: "vid-cab" }, h("b", { class: "vid-h", text: "Vídeos" }), h("button", { type: "button", class: "btn primario peq", onclick: anadir }, "+ Añadir vídeo"),
-      h("a", { class: "btn peq", href: "#/video?lista=1" }, "▶ Listas de reproducción"), videos.length > 3 ? buscar : null),
+      h("a", { class: "btn peq", href: "#/video?lista=1" }, icono("play"), "Listas de reproducción"), videos.length > 3 ? buscar : null),
     videos.length ? rejilla : vacioMsg("Sin vídeos", "Pulsa «+ Añadir vídeo» y elige un archivo de vídeo (mp4, m4v, mov, webm o mkv)."));
   if (videos.length) pintar();
   generarMiniaturas(videos, rejilla);
@@ -126,11 +126,11 @@ async function panelPartido(caja, v, grupos, recargar) {
   if (B.vinculando !== v.id) {
     const boton = (texto, accion, clase = "") => h("button", { type: "button", class: `btn peq ${clase}`, onclick: accion }, texto);
     const cambiar = () => { B.vinculando = v.id; pintar(); };
-    if (!v.partido_id) { caja.replaceChildren(boton("🔗 Vincular a partido…", cambiar)); return; }
+    if (!v.partido_id) { caja.replaceChildren(boton([icono("enlace"), "Vincular a partido…"], cambiar)); return; }
     const P = await payloadDe(v.grupo_db);
     const p = P?.partidos.find((x) => String(x.partido_id) === String(v.partido_id));
     const texto = p ? textoPartido(p) : "partido sin datos descargados";
-    caja.replaceChildren(h("span", { class: "vid-ok", text: `🔗 ${texto}` }), boton("Cambiar", cambiar, "fantasma"),
+    caja.replaceChildren(h("span", { class: "vid-ok", text: texto }), boton("Cambiar", cambiar, "fantasma"),
       boton("Desvincular", async () => { await invoke("vincular_video", { id: v.id, grupoDb: null, partidoId: null }); await recargar(); }, "fantasma"));
     return;
   }

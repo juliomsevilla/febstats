@@ -27,13 +27,13 @@ export function puntuar(a, b) {
 export function menciones(texto) {
   const out = [];
   for (const seg of String(texto || "").split(/(```[\s\S]*?```|`[^`\n]+`)/).filter((_, i) => i % 2 === 0)) {
-    for (const m of seg.matchAll(/\[\[([^\]\n|]+)(?:\|[^\]\n]*)?\]\]/g)) { const n = m[1].split("#")[0].trim(); if (n && !out.includes(n)) out.push(n); }
+    for (const m of seg.matchAll(/\[\[([^\]\n|]+)(?:\|[^\]\n]*)?\]\]/g)) { const n = m[1].split("#")[0].trim().replace(/^t[aá]ctica:/, "jugada:"); if (n && !out.includes(n)) out.push(n); }
   }
   return out;
 }
 /** ¿La mención apunta a este documento? */
 export function apunta(doc, mencion) {
-  const m = mencion.trim(); const i = m.indexOf(":");
+  const m = mencion.trim().replace(/^t[aá]ctica:/, "jugada:"); const i = m.indexOf(":");
   if (i > 0 && /^(jugada|marca|video|nota)$/.test(m.slice(0, i).trim())) return m.slice(0, i).trim() === doc.tipo && m.slice(i + 1).trim() === String(doc.id);
   return doc.tipo === "nota" && plegar(doc.titulo) === plegar(m);
 }

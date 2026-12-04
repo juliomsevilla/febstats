@@ -20,6 +20,8 @@ import { cargarImagenes } from "./imagenes.js";
 import { alternarInspector, inspectorAbierto, pintarInspector } from "./views/inspector.js";
 import { abrirBusqueda } from "./views/buscar.js";
 
+// carga aparte: es solo del Mac y así Companion no la lleva
+const vistaCerebro = async (main) => (await import("./views/cerebro.js")).vistaCerebro(main);
 // Vistas de datos (estadísticas); el resto del menú son herramientas de trabajo.
 const ESTADISTICAS = ["consulta", "equipo", "jugadores", "partidos", "tiros"];
 const VISTAS = [
@@ -32,6 +34,7 @@ if (enEscritorio) {
   if (conVideo) VISTAS.push(["video", "Vídeo", vistaVideo]);      // el iPad no gestiona vídeo ni capturas
   VISTAS.push(["playbook", "Playbook", vistaPlaybook]);                 // diseñador de jugadas (en el iPad, solo visor)
   VISTAS.push(["notas", "Notas", vistaNotas]);                  // notas Markdown (en el iPad, solo lectura)
+  if (MODO === "nativo") VISTAS.push(["cerebro", "Cerebro digital", vistaCerebro]);
   VISTAS.push(["ia", "Asistente", vistaIA], ["ajustes", "Ajustes", vistaAjustes]);
 }
 if (enLocal && !location.hash) location.hash = "#/consulta"; // en el iPad se abre directamente el buscador
@@ -54,6 +57,8 @@ const $ = (id) => document.getElementById(id);
 // ---------- tema ----------
 function aplicarTema(t) {
   if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  // la vibrancy de la barra lateral la pinta macOS según el tema de la ventana, no según el CSS
+  window.__TAURI__?.window?.getCurrentWindow().setTheme(t || null).catch(() => {});
 }
 try { aplicarTema(localStorage.getItem("tema")); } catch { /* sin almacenamiento */ }
 function alternarTema() {
@@ -103,7 +108,7 @@ function pintarNav(view, db) {
     }),
     h("div", { class: "grow" }),
     ...(VISTAS.some(([id]) => id === "ajustes") ? [h("a", { href: "#/ajustes", "aria-current": view === "ajustes" ? "page" : null }, icono("ajustes"), h("span", { class: "t", text: "Ajustes" }))] : []),
-    h("button", { type: "button", class: "plegar", onclick: alternarPlegado, "aria-label": "Plegar o desplegar el menú" }, h("span", { "aria-hidden": "true", text: "⇔" }), h("span", { class: "t", text: "Plegar menú" })),
+    h("button", { type: "button", class: "plegar", onclick: alternarPlegado, "aria-label": "Plegar o desplegar el menú" }, icono("plegar"), h("span", { class: "t", text: "Plegar menú" })),
     h("button", { type: "button", class: "tema", onclick: alternarTema, "aria-label": "Cambiar tema claro/oscuro" }, icono("sol"), h("span", { class: "t", text: "Tema" })));
 }
 
@@ -131,8 +136,8 @@ function pintarTop(f) {
       selector("f-ju", "Jugador", [["", "Todos"], ...jugadores], f.ju, (v) => ir({ f: { ju: v } })),
       selector("f-pa", "Partido", [["", "Todos"], ...partidos], f.pa, (v) => ir({ f: { pa: v } })),
       hay ? h("button", { type: "button", class: "btn fantasma", onclick: () => ir({ f: { eq: "", ju: "", pa: "" } }) }, "Quitar filtros") : null,
-      h("button", { type: "button", class: "btn fantasma", title: "Buscar (⌘F)", "aria-label": "Buscar", onclick: abrirBusqueda }, "🔍"),
-      h("button", { type: "button", class: "btn fantasma", title: "Inspector (⌥⌘I)", "aria-label": "Mostrar u ocultar el inspector", onclick: () => alternarInspector() }, "▥")));
+      h("button", { type: "button", class: "btn fantasma", title: "Buscar (⌘F)", "aria-label": "Buscar", onclick: abrirBusqueda }, icono("buscar")),
+      h("button", { type: "button", class: "btn fantasma", title: "Inspector (⌥⌘I)", "aria-label": "Mostrar u ocultar el inspector", onclick: () => alternarInspector() }, icono("inspector"))));
   // «Relacionado»: notas, jugadas y vídeos enlazados con el equipo, jugador o partido en foco (solo si hay algo)
   if (enEscritorio && hay) chipRelacionado(contextoActual(), "Relacionado con lo que tienes filtrado").then((c) => { if (c && top.isConnected) top.querySelector(".filtros")?.append(c); }).catch(() => {});
 }
@@ -155,10 +160,10 @@ async function render() {
   const yo = ++cargando;
   const hash = leerHash();
   const main = $("vista");
-  main.classList.toggle("ancho", hash.view === "notas" || hash.view === "playbook" || hash.view === "video"); // estas pantallas usan todo el ancho de la ventana
+  main.classList.toggle("ancho", hash.view === "notas" || hash.view === "playbook" || hash.view === "video" || hash.view === "cerebro"); // estas pantallas usan todo el ancho de la ventana
   try {
     if (window.__quitarAtajos) window.__quitarAtajos(); // atajos y reproducción de la vista de vídeo
-    if (["consulta", "scouting", "video", "ajustes", "ia", "notas", "playbook"].includes(hash.view) && VISTAS.some((x) => x[0] === hash.view)) { // no dependen de ningún grupo de datos FEB
+    if (["consulta", "scouting", "video", "ajustes", "ia", "notas", "playbook", "cerebro"].includes(hash.view) && VISTAS.some((x) => x[0] === hash.view)) { // no dependen de ningún grupo de datos FEB
       const v = VISTAS.find((x) => x[0] === hash.view);
       document.title = `${v[1]} · FEBstats`; pintarNav(v[0], hash.db || ""); $("top").replaceChildren(); $("top").style.display = "none";
       await v[2](main); S._previa = v[0]; return;
@@ -214,7 +219,7 @@ if (!aux) {
   app.append(h("aside", { class: "inspector", id: "inspector", "aria-label": "Inspector", hidden: true }));
   if (inspectorAbierto()) alternarInspector(true);
 }
-const MODULOS = { video: "video", playbook: "playbook", equipo: "equipo", notas: "notas", jugadores: "jugadores", partidos: "partidos", tiros: "tiros" };
+const MODULOS = { video: "video", playbook: "playbook", equipo: "equipo", notas: "notas", jugadores: "jugadores", partidos: "partidos", tiros: "tiros", cerebro: "cerebro" };
 function irA(id) {
   if (!VISTAS.some(([v]) => v === id)) return;
   const { db, f } = leerHash(); location.hash = hashDe({ view: id, db, f });
@@ -227,12 +232,12 @@ function accionMenu(id) {
 }
 if (MODO === "nativo" && window.__TAURI__?.event) window.__TAURI__.event.listen("menu", (e) => { if (document.hasFocus()) accionMenu(e.payload); });
 else if (!aux) { // sin menú nativo (iPad, navegador): los mismos atajos desde el teclado
-  const orden = ["video", "playbook", "equipo", "notas", "jugadores", "partidos", "tiros"];
+  const orden = ["video", "playbook", "equipo", "notas", "jugadores", "partidos", "tiros", "cerebro"];
   document.addEventListener("keydown", (ev) => {
     if (!(ev.metaKey || ev.ctrlKey) || document.getElementById("dlg")?.open) return;
     if (ev.key.toLowerCase() === "f" && !ev.shiftKey) { ev.preventDefault(); abrirBusqueda(); }
     else if (ev.altKey && ev.code === "KeyI") { ev.preventDefault(); alternarInspector(); }
-    else if (/^[1-7]$/.test(ev.key) && !ev.altKey) { ev.preventDefault(); irA(orden[Number(ev.key) - 1]); }
+    else if (/^[1-8]$/.test(ev.key) && !ev.altKey) { ev.preventDefault(); irA(orden[Number(ev.key) - 1]); }
   });
 }
 activarExportacion();
@@ -241,7 +246,7 @@ cargarImagenes();
 if (MODO === "nativo") invoke("estado_datos").then((d) => {
   if (!d?.aviso) return;
   const b = h("div", { class: "aviso-datos", role: "alert" }, h("b", { text: "⚠ Tus datos: " }), d.aviso, " ", h("a", { href: "#/ajustes?tab=carpetas" }, "Ver Ajustes → Carpetas"),
-    h("button", { type: "button", class: "btn fantasma", "aria-label": "Ocultar aviso", onclick: () => b.remove() }, "✕"));
+    h("button", { type: "button", class: "btn fantasma", "aria-label": "Ocultar aviso", onclick: () => b.remove() }, icono("cerrar")));
   document.body.prepend(b);
 }).catch(() => {});
 window.addEventListener("hashchange", render);

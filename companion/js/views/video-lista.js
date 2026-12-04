@@ -1,6 +1,6 @@
 // Listas de reproducción: las jugadas guardadas de todos los vídeos, filtradas (p. ej. todos los pick and roll),
 // reproducidas una tras otra saltando entre archivos.
-import { h, vacioMsg } from "../util.js";
+import { h, vacioMsg, icono } from "../util.js";
 import { invoke, urlVideo } from "../api.js";
 import { fmt, fmtJuego, videoEl, activarAtajos, cargarEnlazables, sistemasDe } from "./video-comun.js";
 import { dialogoExportar } from "./video-exportar.js";
@@ -65,7 +65,7 @@ export async function vistaLista(root) {
     ol.querySelector("li.sel")?.scrollIntoView({ block: "nearest" });
     const m = actual && lista.find((x) => x.id === actual.id);
     ficha.replaceChildren(...(m ? [h("div", { class: "vlis-tit" }, h("span", { class: "vid-chip", style: `background:${m.color || "#888"}`, text: m.boton || "Sin etiqueta" }),
-      h("b", { text: [m.jugador, m.equipo].filter(Boolean).join(" · ") || m.video }), MODO === "nativo" ? h("button", { type: "button", class: "btn peq", title: "Abre el vídeo en otra ventana; al cerrarla se actualiza la lista", onclick: () => { vid.pause(); abrirEnVentana(`#/video?v=${m.video_id}&m=${m.id}&solo=1`, `Ajustar recorte · ${m.video}`); } }, "✂️ Ajustar recorte") : null,
+      h("b", { text: [m.jugador, m.equipo].filter(Boolean).join(" · ") || m.video }), MODO === "nativo" ? h("button", { type: "button", class: "btn peq", title: "Abre el vídeo en otra ventana; al cerrarla se actualiza la lista", onclick: () => { vid.pause(); abrirEnVentana(`#/video?v=${m.video_id}&m=${m.id}&solo=1`, `Ajustar recorte · ${m.video}`); } }, icono("tijeras"), "Ajustar recorte") : null,
         h("a", { class: "btn peq fantasma", href: `#/video?v=${m.video_id}&t=${Math.floor(m.t_ini)}` }, "Abrir en el editor")),
       h("p", { class: "vid-ayuda", text: [m.video, `${fmt(m.t_ini)}–${fmt(m.t_fin)}`, fmtJuego(m.cuarto, m.reloj_s)].filter(Boolean).join(" · ") }),
       m.nota ? h("p", { class: "vlis-nota", text: m.nota }) : null].filter(Boolean) : []));
@@ -155,8 +155,8 @@ export async function vistaLista(root) {
     const posiciones = soloExistentes("posiciones", Object.entries(POS).filter(([k]) => todos.some((j) => j.posicion === k)));
     const planes = soloExistentes("jugadas", [...new Set(base.flatMap(sistemasDe))].filter((id) => jugadas.has(id)).map((id) => [id, jugadas.get(id)]).sort(porTexto));
     campos.replaceChildren(...[desplegable("equipos", "1 · Equipos", equipos), desplegable("partidos", "2 · Partidos", partidos), desplegable("jugadores", "3 · Jugadores", jugadores),
-      desplegable("posiciones", "Posiciones", posiciones), desplegable("jugadas", "Sistemas del Playbook", planes), buscar,
-      MODO === "nativo" ? h("button", { type: "button", class: "btn peq", title: "Une en un MP4 los recortes que se ven ahora", onclick: () => dialogoExportar(lista, videos, docs, filtrar) }, "⬇ Exportar MP4…") : null].filter(Boolean));
+      desplegable("posiciones", "Posiciones", posiciones), desplegable("jugadas", "Tácticas del Playbook", planes), buscar,
+      MODO === "nativo" ? h("button", { type: "button", class: "btn peq", title: "Une en un MP4 los recortes que se ven ahora", onclick: () => dialogoExportar(lista, videos, docs, filtrar) }, icono("descargar"), "Exportar MP4…") : null].filter(Boolean));
     const menu = campos.querySelector("details[open] .vlis-menu");
     if (menu) { menu.scrollTop = scroll; const sobra = menu.getBoundingClientRect().right - (document.documentElement.clientWidth - 8); if (sobra > 0) menu.style.left = `${-sobra}px`; }
     filtrar();
@@ -188,7 +188,7 @@ export async function vistaLista(root) {
     h("div", { class: "card vlis-filtros" }, campos, chips),
     h("div", { class: "vlis" },
       h("div", { class: "vid-izq" }, vid,
-        h("div", { class: "vlis-mandos" }, boton("▶ Reproducir lista", () => { actual = terminada = null; mover(0); }, "primario"), boton("⏮ Anterior", () => { terminada = null; mover(-1); }), boton("Siguiente ⏭", () => { terminada = null; mover(1); }),
+        h("div", { class: "vlis-mandos" }, boton([icono("play"), "Reproducir lista"], () => { actual = terminada = null; mover(0); }, "primario"), boton([icono("pistaAnterior"), "Anterior"], () => { terminada = null; mover(-1); }), boton(["Siguiente", icono("pistaSiguiente")], () => { terminada = null; mover(1); }),
           casilla("seguido", "Seguido"), casilla("repetir", "Repetir")),
         ficha, h("p", { class: "vid-ayuda", text: "Espacio: pausa · ↑/↓: recorte anterior o siguiente · ←/→: ±3 s" })),
       h("div", { class: "card vlis-lat" }, cuenta, ol)));

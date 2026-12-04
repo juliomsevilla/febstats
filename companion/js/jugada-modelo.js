@@ -1,4 +1,4 @@
-// Modelo de una jugada del Playbook (funciones puras, sin DOM: se prueban con node).
+// Modelo de una táctica del Playbook (funciones puras, sin DOM: se prueban con node).
 //
 // Coordenadas en metros, como los datos de tiros: x a lo largo de la pista (0 = línea de fondo, el aro de la media pista está en
 // x = 1,575) e y a lo ancho (0–15). La pista se dibuja con el aro ARRIBA. Media pista: x de 0 a 14; completa: de 0 a 28.
@@ -119,7 +119,7 @@ export function borrarPaso(d, k) {
   if (d.pasos.length <= 1) return d;
   const o = copia(d); o.pasos.splice(k, 1); o.pasos.forEach((p, i) => { if (/^Paso \d+$/.test(p.nombre)) p.nombre = `Paso ${i + 1}`; }); return o;
 }
-/** Refleja la jugada de izquierda a derecha (y → 15 − y). */
+/** Refleja la táctica de izquierda a derecha (y → 15 − y). */
 export function espejo(d) {
   const o = copia(d), f = (p) => [p[0], r2(ANCHO - p[1])];
   for (const p of o.pasos) { for (const x of p.fichas) x.y = r2(ANCHO - x.y); for (const t of p.trazos) { t.p0 = f(t.p0); t.c = f(t.c); t.p1 = f(t.p1); } }

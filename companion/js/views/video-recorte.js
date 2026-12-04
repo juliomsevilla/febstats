@@ -1,5 +1,5 @@
 // Barra de recorte: ampliación del tramo de la jugada (nueva o guardada) con dos tiradores para mover inicio y final.
-import { h } from "../util.js";
+import { h, icono } from "../util.js";
 import { fmt } from "./video-comun.js";
 
 const MARGEN = 15, MINIMO = 0.5;
@@ -65,7 +65,7 @@ export function recortador(vid, api) {
       pista,
       h("div", { class: "vrec-fila" }, extremo("ini", "Inicio"),
         fin == null ? b("Marcar fin (O) ]", api.fin, { class: "btn peq primario" }) : extremo("fin", "Fin"),
-        fin == null ? null : b("▶ Ver jugada", () => { const x = api.objetivo(); api.reproducir(x.ini, x.fin); }),
+        fin == null ? null : b([icono("play"), "Ver jugada"], () => { const x = api.objetivo(); api.reproducir(x.ini, x.fin); }),
         o.nueva && fin != null ? b("Guardar sin etiqueta", api.guardarSinEtiqueta) : null,
         o.nueva ? b("Descartar (Esc)", api.descartar) : b("Cerrar", api.cerrar)),
       o.nueva && fin != null ? h("p", { class: "vid-ayuda", text: "Pulsa un botón de la derecha (o su atajo) para guardar la jugada con esa etiqueta." }) : "");

@@ -2,7 +2,7 @@
 // las ajusta en la barra de recorte y quedan guardadas como minivídeos (un tramo del original: no se copia ningún archivo).
 // Cada jugada guarda el tiempo del vídeo, el tiempo de juego (cuarto + reloj), la nota y, si el vídeo está vinculado a un
 // partido FEB, el jugador.
-import { h, dialogo } from "../util.js";
+import { h, dialogo, icono } from "../util.js";
 import { invoke, MODO } from "../api.js";
 import { paramHash, jugadorKey, S } from "../state.js";
 import { elegirDocumento } from "./relacionado.js";
@@ -80,9 +80,9 @@ const claveJ = (j) => `${j.equipo}\x01${j.jugador}`;
 
 function pintar(root) {
   const cab = h("div", { class: "vid-cab" }, h("a", { class: "btn peq", href: "#/video?biblioteca=1" }, "← Vídeos"), h("b", { class: "vid-h", text: V.video.titulo }),
-    V.partido ? h("span", { class: "vid-ok", text: `🔗 ${V.partido.equipo_local} – ${V.partido.equipo_visitante}` }) : null,
+    V.partido ? h("span", { class: "vid-ok", text: `${V.partido.equipo_local} – ${V.partido.equipo_visitante}` }) : null,
     V.partido ? h("button", { type: "button", class: "btn peq", onclick: dialogoPosiciones, title: "Base, escolta, alero, ala-pívot o pívot de cada jugador en este partido" }, "Posiciones") : null,
-    h("a", { class: "btn peq", href: "#/video?lista=1" }, "▶ Listas de reproducción"));
+    h("a", { class: "btn peq", href: "#/video?lista=1" }, icono("play"), "Listas de reproducción"));
 
   const faltaAviso = V.video.existe === false ? h("div", { class: "vid-falta" }, h("span", { text: `No encuentro el archivo de este vídeo (${V.video.ruta}). Localízalo desde la lista de vídeos. Tus jugadas se conservan.` })) : null;
   const vid = videoEl(V.video, { controls: true });
@@ -91,7 +91,7 @@ function pintar(root) {
   clearTimeout(V.avisoTimer); V.aviso = "";
   const avisoTxt = h("span");
   const aviso = h("p", { class: "vid-ayuda vid-aviso", hidden: true }, avisoTxt,
-    h("button", { type: "button", class: "btn fantasma vid-aviso-x", "aria-label": "Cerrar aviso", onclick: () => decir("") }, "✕"));
+    h("button", { type: "button", class: "btn fantasma vid-aviso-x", "aria-label": "Cerrar aviso", onclick: () => decir("") }, icono("cerrar")));
   const decir = (txt) => { // el aviso se cierra solo a los 20 s o con la ✕
     clearTimeout(V.avisoTimer); V.aviso = txt; avisoTxt.textContent = txt; aviso.hidden = !txt;
     if (txt) V.avisoTimer = setTimeout(() => decir(""), 20000);
@@ -153,13 +153,13 @@ function pintar(root) {
 
   // enlaces a notas y jugadas del Playbook citadas en la nota de la marca: se pueden abrir con un clic
   const enlacesDe = (e) => { const caja = h("div", { class: "vid-enls" }); pintarEnlaces(caja, V.docs, e.nota, EN_VENTANA); return caja; };
-  const botonEnlace = (e, nota, tipo, icono, ayuda) => h("button", { type: "button", class: "btn fantasma vid-b", title: ayuda, "aria-label": ayuda, onclick: async () => {
+  const botonEnlace = (e, nota, tipo, ico, ayuda) => h("button", { type: "button", class: "btn fantasma vid-b", title: ayuda, "aria-label": ayuda, onclick: async () => {
     const m = await elegirDocumento({ tipos: [tipo], inicial: tipo === "jugada" ? { equipo: e.equipo || "", jugador: e.jugador || "" } : null }); if (!m) return;
-    nota.value = `${nota.value} ${m}`.trim(); e.nota = nota.value; const mj = tipo === "jugada" && m.match(/^\[\[jugada:([^|\]]+)/); if (mj) e.jugada_id = mj[1]; await guardar(e); const caja = nota.closest("td")?.querySelector(".vid-enls"); if (caja) pintarEnlaces(caja, V.docs, e.nota, EN_VENTANA); } }, icono);
+    nota.value = `${nota.value} ${m}`.trim(); e.nota = nota.value; const mj = tipo === "jugada" && m.match(/^\[\[táctica:([^|\]]+)/); if (mj) e.jugada_id = mj[1]; await guardar(e); const caja = nota.closest("td")?.querySelector(".vid-enls"); if (caja) pintarEnlaces(caja, V.docs, e.nota, EN_VENTANA); } }, icono(ico));
 
   /** Estadísticas del jugador en otra ventana, para analizarlas al lado del vídeo. */
   const botonStats = (clave, db) => (EN_VENTANA && clave && db ? h("button", { type: "button", class: "btn fantasma vid-b", title: "Ver sus estadísticas en otra ventana", "aria-label": "Estadísticas en otra ventana",
-    onclick: () => { const [eq, ju] = clave.split("\x01"); const q = new URLSearchParams({ db, ju: jugadorKey(ju, eq) }); abrirEnVentana(`#/jugadores?${q}`, `${ju} · estadísticas`); } }, "📊") : null);
+    onclick: () => { const [eq, ju] = clave.split("\x01"); const q = new URLSearchParams({ db, ju: jugadorKey(ju, eq) }); abrirEnVentana(`#/jugadores?${q}`, `${ju} · estadísticas`); } }, icono("estadisticas")) : null);
   // El jugador puede ser de cualquiera de los dos equipos: la clave sale de la lista del partido, no de `e.equipo`.
   const claveDe = (e, n, d) => { const nom = e["jugador" + (n === 1 ? "" : "2")], id = e["jugador" + (n === 1 ? "" : "2") + "_id"]; if (!nom) return "";
     const j = (d?.jugadores || []).find((x) => (id && String(x.jugador_id) === String(id)) || x.jugador === nom); return j ? claveJ(j) : ""; };
@@ -167,7 +167,7 @@ function pintar(root) {
     const d = datosDe(e) || { partido: V.partido, jugadores: V.jugadores };
     const cambiar = async () => { await guardar(e); pintarTabla(); };
     return h("div", { class: "vid-vinc-g" },
-      h("button", { type: "button", class: "btn fantasma vid-b vid-part", title: "Partido de esta jugada: pulsa para cambiarlo", onclick: () => elegirPartido(e) }, `🔗 ${d.partido ? d.partido.equipo_local + " – " + d.partido.equipo_visitante : "Partido"}`),
+      h("button", { type: "button", class: "btn fantasma vid-b vid-part", title: "Partido de esta jugada: pulsa para cambiarlo", onclick: () => elegirPartido(e) }, icono("enlace"), d.partido ? d.partido.equipo_local + " – " + d.partido.equipo_visitante : "Partido"),
       h("div", { class: "vid-j-stats" }, selJugador(claveDe(e, 1, d), async (c) => { ponerJugador(e, 1, c, d); await cambiar(); }, "Jugador 1", d), botonStats(claveDe(e, 1, d), e.grupo_db || V.video.grupo_db)),
       h("div", { class: "vid-j-stats" }, selJugador(claveDe(e, 2, d), async (c) => { ponerJugador(e, 2, c, d); await cambiar(); }, "Jugador 2", d), botonStats(claveDe(e, 2, d), e.grupo_db || V.video.grupo_db)),
       selEquipo(e.equipo, async (v) => { ponerEquipo(e, 1, v, d); await cambiar(); }, "Equipo 1", d),
@@ -194,13 +194,13 @@ function pintar(root) {
       h("option", { value: "", text: "—" }), NOMBRES_PERIODO.map(([k, t]) => h("option", { value: k, selected: e.cuarto === k || null, text: nombreCuarto(k) + " · " + t })));
     return h("tr", { class: V.sel === e.id ? "sel" : "", "data-id": e.id, onclick: (ev) => { if (!ev.target.closest("button,a,select,input,textarea") && V.sel !== e.id) saltar(e); } },
       h("td", { text: i + 1 }),
-      h("td", null, h("button", { type: "button", class: "vid-t", onclick: () => saltar(e) }, `▶ ${fmt(e.t_ini)}–${fmt(e.t_fin)}`)),
+      h("td", null, h("button", { type: "button", class: "vid-t", onclick: () => saltar(e) }, icono("play"), `${fmt(e.t_ini)}–${fmt(e.t_fin)}`)),
       h("td", null, cuarto),
       h("td", null, h("select", { class: "vid-chip", style: `background:${e.color || "#888"}`, "aria-label": "Etiqueta", onchange: async (ev) => { const b = V.botones.find((x) => String(x.id) === ev.target.value); Object.assign(e, { boton_id: b?.id ?? null, boton: b?.nombre ?? null, color: b?.color ?? null }); await guardar(e); pintarTabla(); } },
         h("option", { value: "", text: "Sin etiqueta" }), V.botones.map((b) => h("option", { value: b.id, selected: b.id === e.boton_id || null, text: b.nombre })))),
       V.partido ? h("td", { class: "vid-vinc" }, vinculosFila(e)) : null,
-      h("td", { class: "vid-nota" }, h("div", { class: "vid-nota-fila" }, nota, botonEnlace(e, nota, "jugada", "🏀", "Enlazar una jugada del Playbook en la nota de esta marca"), botonEnlace(e, nota, "nota", "📝", "Enlazar una nota en la nota de esta marca")), enlacesDe(e)),
-      h("td", null, h("button", { type: "button", class: "btn fantasma", "aria-label": "Borrar jugada", onclick: async () => { await invoke("borrar_evento", { id: e.id }); V.eventos = V.eventos.filter((x) => x.id !== e.id); if (V.sel === e.id) V.sel = null; pintarTabla(); recorte.pintar(); } }, "✕")));
+      h("td", { class: "vid-nota" }, h("div", { class: "vid-nota-fila" }, nota, botonEnlace(e, nota, "jugada", "tactica", "Enlazar una táctica del Playbook en la nota de esta marca"), botonEnlace(e, nota, "nota", "notas", "Enlazar una nota en la nota de esta marca")), enlacesDe(e)),
+      h("td", null, h("button", { type: "button", class: "btn fantasma", "aria-label": "Borrar jugada", onclick: async () => { await invoke("borrar_evento", { id: e.id }); V.eventos = V.eventos.filter((x) => x.id !== e.id); if (V.sel === e.id) V.sel = null; pintarTabla(); recorte.pintar(); } }, icono("cerrar"))));
   };
   const cuenta = h("b");
   const COLS = [["n", "#"], ["t", "Vídeo"], ["juego", "Cuarto"], ["boton", "Etiqueta"], V.partido ? ["jugador", "Vínculos"] : null, ["nota", "Nota"]].filter(Boolean);
@@ -230,7 +230,7 @@ function pintar(root) {
     const d = { partido: V.partido, jugadores: V.jugadores }, v = V.vinculo;
     if (v.e1) ponerEquipo(ev, 1, v.e1, d); if (v.e2) ponerEquipo(ev, 2, v.e2, d);
     if (v.j1) ponerJugador(ev, 1, v.j1, d); if (v.j2) ponerJugador(ev, 2, v.j2, d);
-    if (v.jugada) { ev.jugada_id = v.jugada.id; ev.nota = `[[jugada:${v.jugada.id}|${v.jugada.titulo.replace(/[\[\]|]/g, "")}]]`; }
+    if (v.jugada) { ev.jugada_id = v.jugada.id; ev.nota = `[[táctica:${v.jugada.id}|${v.jugada.titulo.replace(/[\[\]|]/g, "")}]]`; }
   };
   const marcar = async (b) => {
     vid.pause(); // al registrar un momento, el vídeo se detiene para poder escribir la nota
@@ -277,9 +277,9 @@ function pintar(root) {
       h("div", { class: "vid-vinc-g" }, h("div", { class: "vid-j-stats" }, selJugador(v.j1, (c) => { v.j1 = c; pintarV(); }, "Jugador 1", d), botonStats(v.j1, V.video.grupo_db)), h("div", { class: "vid-j-stats" }, selJugador(v.j2, (c) => { v.j2 = c; pintarV(); }, "Jugador 2", d), botonStats(v.j2, V.video.grupo_db)),
         selEquipo(v.e1, (c) => { v.e1 = c; }, "Equipo 1", d), selEquipo(v.e2, (c) => { v.e2 = c; }, "Equipo 2", d)),
       h("div", { class: "vid-vinc-j" }, h("button", { type: "button", class: "btn fantasma vid-b", onclick: async () => {
-        const m = await elegirDocumento({ tipos: ["jugada"], inicial: { equipo: v.e1 ? v.e1 : "", jugador: v.j1 ? v.j1.split("\x01")[0] : "" } }); const mj = m && m.match(/^\[\[jugada:([^|\]]+)\|(.*)\]\]$/);
-        if (mj) { v.jugada = { id: mj[1], titulo: mj[2] }; pintarV(); } } }, "🏀 Jugada…"),
-        v.jugada ? h("span", { class: "vid-chip-s" }, v.jugada.titulo, h("button", { type: "button", "aria-label": "Quitar", onclick: () => { v.jugada = null; pintarV(); } }, "✕")) : null));
+        const m = await elegirDocumento({ tipos: ["jugada"], inicial: { equipo: v.e1 ? v.e1 : "", jugador: v.j1 ? v.j1.split("\x01")[0] : "" } }); const mj = m && m.match(/^\[\[táctica:([^|\]]+)\|(.*)\]\]$/);
+        if (mj) { v.jugada = { id: mj[1], titulo: mj[2] }; pintarV(); } } }, icono("tactica"), "Táctica…"),
+        v.jugada ? h("span", { class: "vid-chip-s" }, v.jugada.titulo, h("button", { type: "button", "aria-label": "Quitar", onclick: () => { v.jugada = null; pintarV(); } }, icono("cerrar"))) : null));
     pintarV(); return caja;
   };
 
@@ -298,7 +298,7 @@ function pintar(root) {
   const pintarCuartos = () => {
     irA.replaceChildren(h("option", { value: "", text: V.cuartos.length ? "Ir a…" : "Sin marcar" }), ...V.cuartos.map((c) => h("option", { value: c.periodo, text: `${NOMBRES_PERIODO.find((x) => x[0] === c.periodo)?.[1] ?? c.periodo} · ${fmt(c.t_video)}` })));
     chips.replaceChildren(...V.cuartos.map((c) => h("span", { class: "vid-chip-s", title: "Inicio marcado" }, `${nombreCuarto(c.periodo)} ${fmt(c.t_video)}`,
-      h("button", { type: "button", "aria-label": "Quitar", onclick: async () => { await invoke("borrar_cuarto", { videoId: V.video.id, periodo: c.periodo }); V.cuartos = V.cuartos.filter((x) => x !== c); pintarCuartos(); } }, "✕"))));
+      h("button", { type: "button", "aria-label": "Quitar", onclick: async () => { await invoke("borrar_cuarto", { videoId: V.video.id, periodo: c.periodo }); V.cuartos = V.cuartos.filter((x) => x !== c); pintarCuartos(); } }, icono("cerrar")))));
   };
   const chips = h("span", { class: "vid-sincros" });
   const marcarCuarto = async () => {
@@ -312,7 +312,7 @@ function pintar(root) {
 
   const barraReloj = h("div", { class: "vid-reloj-barra" }, h("b", { text: "Cuartos" }), selP,
     h("button", { type: "button", class: "btn", onclick: marcarCuarto, title: "Marca que el cuarto elegido empieza en este instante del vídeo" }, "Marcar inicio aquí"), irA, chips,
-    h("button", { type: "button", class: "btn vid-cam", onclick: capturar, title: "Capturar imagen del vídeo (tecla C)", "aria-label": "Capturar imagen del vídeo" }, "📷"));
+    h("button", { type: "button", class: "btn vid-cam", onclick: capturar, title: "Capturar imagen del vídeo (tecla C)", "aria-label": "Capturar imagen del vídeo" }, icono("camara")));
 
   const filtro = h("select", { onchange: (e) => { V.filtro = e.target.value; pintarTabla(); } },
     h("option", { value: "", text: "Todas las jugadas" }), V.botones.map((b) => h("option", { value: b.id, selected: String(b.id) === V.filtro || null, text: b.nombre })));
@@ -322,11 +322,11 @@ function pintar(root) {
   const envolverHud = (v) => {
     const tc = h("output", { class: "hud-tc", "aria-label": "Tiempo" });
     const pintarTc = () => { tc.textContent = `${fmt(v.currentTime)} / ${fmt(v.duration || 0)}`; };
-    const play = h("button", { type: "button", class: "btn fantasma", "aria-label": "Reproducir o pausar", onclick: () => { jkl.parar(); v.paused ? v.play() : v.pause(); } }, "▶");
-    const paso = (d) => h("button", { type: "button", class: "btn fantasma", title: d < 0 ? "Fotograma anterior (←)" : "Fotograma siguiente (→)", onclick: () => { jkl.parar(); v.pause(); v.currentTime = Math.max(0, v.currentTime + d / 30); } }, d < 0 ? "◂|" : "|▸");
+    const play = h("button", { type: "button", class: "btn fantasma", "aria-label": "Reproducir o pausar", onclick: () => { jkl.parar(); v.paused ? v.play() : v.pause(); } }, icono("play"));
+    const paso = (d) => h("button", { type: "button", class: "btn fantasma", title: d < 0 ? "Fotograma anterior (←)" : "Fotograma siguiente (→)", onclick: () => { jkl.parar(); v.pause(); v.currentTime = Math.max(0, v.currentTime + d / 30); } }, icono(d < 0 ? "fotAnterior" : "fotSiguiente"));
     const vel = h("select", { "aria-label": "Velocidad", onchange: (e) => { v.playbackRate = Number(e.target.value); } }, [0.25, 0.5, 1, 1.5, 2].map((x) => h("option", { value: x, selected: x === 1 || null }, `${x}×`)));
     v.addEventListener("timeupdate", pintarTc); v.addEventListener("loadedmetadata", pintarTc);
-    v.addEventListener("play", () => { play.textContent = "❚❚"; }); v.addEventListener("pause", () => { play.textContent = "▶"; });
+    v.addEventListener("play", () => { play.replaceChildren(icono("pausa")); }); v.addEventListener("pause", () => { play.replaceChildren(icono("play")); });
     const caja = h("div", { class: "vid-wrap" }, v, h("div", { class: "hud vid-hud" }, paso(-1), play, paso(1), tc, vel));
     let tm = 0; caja.addEventListener("pointermove", () => { caja.classList.add("activo"); clearTimeout(tm); tm = setTimeout(() => caja.classList.remove("activo"), 2200); });
     return caja;

@@ -1,5 +1,5 @@
 // Piezas comunes de las vistas de vídeo (biblioteca, editor y listas de reproducción).
-import { h } from "../util.js";
+import { h, icono } from "../util.js";
 import { invoke, urlVideo } from "../api.js";
 import { menciones, apunta, hashDeDoc, docsDeNotas, docsDeJugadas } from "../relaciones.js";
 
@@ -21,8 +21,8 @@ export const sistemasDe = (m) => [...new Set([String(m.jugada_id || ""), ...menc
 /** `enVentana`: abre la nota o jugada en otra ventana (solo app del Mac) para consultarla sin perder el sitio del vídeo. */
 export const abrirEnVentana = (hash, titulo) => invoke("abrir_ventana", { ruta: hash, titulo }).catch(() => { location.hash = hash; });
 export const pintarEnlaces = (caja, docs, txt, enVentana = false) => caja.replaceChildren(...menciones(txt).map((m) => { const d = docs.find((x) => apunta(x, m));
-  return d ? h("a", { class: "vid-enl", href: hashDeDoc(d), title: (d.tipo === "jugada" ? "Abrir la jugada en el Playbook" : "Abrir la nota") + (enVentana ? " en otra ventana" : ""),
-    onclick: enVentana ? (ev) => { ev.preventDefault(); abrirEnVentana(hashDeDoc(d), d.titulo); } : null }, `${d.tipo === "jugada" ? "🏀" : "📝"} ${d.titulo}`) : h("span", { class: "vid-enl rota", title: "Esa nota o jugada ya no existe" }, `⚠ ${m}`); }));
+  return d ? h("a", { class: "vid-enl", href: hashDeDoc(d), title: (d.tipo === "jugada" ? "Abrir la táctica en el Playbook" : "Abrir la nota") + (enVentana ? " en otra ventana" : ""),
+    onclick: enVentana ? (ev) => { ev.preventDefault(); abrirEnVentana(hashDeDoc(d), d.titulo); } : null }, icono(d.tipo === "jugada" ? "tactica" : "notas"), d.titulo) : h("span", { class: "vid-enl rota", title: "Esa nota o táctica ya no existe" }, `⚠ ${m}`); }));
 
 /** Atajos de teclado y limpieza de la vista activa: se retiran al cambiar de pantalla (main.js llama a __quitarAtajos). */
 export function activarAtajos(teclas, vid, alSalir = null) {

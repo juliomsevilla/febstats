@@ -1,6 +1,6 @@
 // Vista "Consulta" (pensada para el banquillo): buscador instantáneo de jugadores y equipos de TODOS los datos
 // importados, con fichas de lectura rápida. Funciona sin conexión; la IA es opcional.
-import { h, f0, f1, fpct, fsigno, fechaCorta, vacioMsg } from "../util.js";
+import { h, f0, f1, fpct, fsigno, fechaCorta, vacioMsg, icono } from "../util.js";
 import { invoke } from "../api.js";
 import { resumenZonas } from "../local.js";
 import { metricasEquipos, metrica } from "../metricas.js";
@@ -42,7 +42,7 @@ function pintar(root) {
     const q = norm(C.q.trim()); res.replaceChildren();
     if (!q) {
       const fv = C.favs.map((k) => C.equipos.find((e) => claveEq(e) === k)).filter(Boolean);
-      res.append(h("h3", { class: "con-t", text: "Equipos favoritos" }), fv.length ? h("div", { class: "con-lista" }, fv.map(tarjeta)) : h("p", { class: "vid-ayuda", text: "Abre un equipo y pulsa ☆ para tenerlo aquí a un toque (tu equipo y el próximo rival)." }),
+      res.append(h("h3", { class: "con-t", text: "Equipos favoritos" }), fv.length ? h("div", { class: "con-lista" }, fv.map(tarjeta)) : h("p", { class: "vid-ayuda", text: "Abre un equipo y pulsa «Favorito» para tenerlo aquí a un toque (tu equipo y el próximo rival)." }),
         h("h3", { class: "con-t", text: "Todos los equipos" }), h("div", { class: "con-lista" }, C.equipos.slice().sort((a, b) => a.equipo.localeCompare(b.equipo, "es")).map(tarjeta)));
       return;
     }
@@ -72,7 +72,7 @@ function ficha(x, volver, abrir, root) {
     const { c, P } = x; const fav = C.favs.includes(claveEq(x));
     const partidos = (P.partidos || []).filter((m) => m.equipo_local === x.equipo || m.equipo_visitante === x.equipo).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 6);
     const plantilla = (P.jugadores || []).filter((j) => j.equipo === x.equipo).sort((a, b) => b.puntos - a.puntos);
-    barra.append(h("button", { type: "button", class: "btn", onclick: () => { C.favs = fav ? C.favs.filter((k) => k !== claveEq(x)) : [...C.favs, claveEq(x)]; guardarFavs(); abrir(x); } }, fav ? "★ Favorito" : "☆ Favorito"),
+    barra.append(h("button", { type: "button", class: "btn", onclick: () => { C.favs = fav ? C.favs.filter((k) => k !== claveEq(x)) : [...C.favs, claveEq(x)]; guardarFavs(); abrir(x); } }, icono("estrella"), fav ? "Favorito (quitar)" : "Favorito"),
       h("button", { type: "button", class: "btn primario", onclick: () => preguntaIA(`Dame un informe breve del equipo ${x.equipo} (${x.etiqueta}): cómo juega, puntos fuertes y débiles, y a quién hay que vigilar.`) }, "Preguntar a la IA"));
     return h("div", { class: "con-ficha" }, barra, h("h1", { class: "con-foto" }, foto(refEquipo(x.equipo, c.equipo_id, c.logo), "escudo grande"), x.equipo), h("p", { class: "vid-ayuda", text: `${x.g.competicion} · ${x.etiqueta}` }),
       h("div", { class: "con-kvs" }, kv("Puesto", `${c.posicion}.º`, `${c.pg}-${c.pp}`), kv("Puntos", f1(c.pf_prom), "a favor / partido"), kv("Encaja", f1(c.pc_prom), "en contra / partido"), kv("Ataque", f1(c.ortg), "pts / 100 pos"), kv("Defensa", f1(c.drtg), "pts / 100 pos"),

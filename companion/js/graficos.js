@@ -1,6 +1,6 @@
 // Gráficos reales para el asistente de IA. La IA no dibuja: pide un gráfico con una herramienta y la app lo pinta aquí
 // con los datos. El gráfico viaja dentro del mensaje como un bloque ```feb-grafico {json} ```.
-import { h, s, fpct } from "./util.js";
+import { h, s, fpct, icono } from "./util.js";
 import { crearCancha, lineasZonas, ZONAS, ZONA_IDS, posView } from "./court.js";
 import { estadisticasZonas, pintarZonas } from "./heat.js";
 import { S } from "./state.js";
@@ -115,7 +115,7 @@ export function renderGrafico(sp) {
 function tarjetaArchivo(a) {
   const b = (txt, cmd) => { const x = document.createElement("button"); x.type = "button"; x.className = "btn"; x.textContent = txt; x.onclick = async () => { try { await window.__TAURI__.core.invoke(cmd, { ruta: a.ruta }); } catch (e) { x.textContent = String(e); } }; return x; };
   const d = document.createElement("div"); d.className = "ia-archivo";
-  const t = document.createElement("span"); t.textContent = "📄 " + a.nombre; d.append(t);
+  const t = document.createElement("span"); t.textContent = a.nombre; d.append(icono("pdf"), t);
   if (window.__TAURI__?.core) d.append(b("Abrir", "abrir_ruta"), b("Mostrar en carpeta", "mostrar_ruta"));
   else { const s = document.createElement("small"); s.textContent = a.ruta; d.append(s); }
   return d;

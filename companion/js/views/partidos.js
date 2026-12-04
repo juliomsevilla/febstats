@@ -1,5 +1,5 @@
 // Vista "Partidos": calendario por días y boxscore de cada partido.
-import { h, f0, tabla, vacioMsg, dialogo, fechaCorta, fpct } from "../util.js";
+import { h, f0, tabla, vacioMsg, dialogo, fechaCorta, fpct, icono } from "../util.js";
 import { S, ir, equipoEnFoco } from "../state.js";
 import { conVideo, invoke } from "../api.js";
 import { AYUDA } from "../ayuda.js";
@@ -32,9 +32,9 @@ async function marcarVideos(root) {
   for (const v of vids) {
     const card = root.querySelector(`.partido[data-pid="${v.partido_id}"]`); if (!card) continue;
     const prev = card.querySelector(".vid-ins");
-    if (prev) { prev.dataset.n = Number(prev.dataset.n) + 1; prev.textContent = `🎥 ${prev.dataset.n}`; prev.title = "Varios vídeos de este partido"; continue; }
-    card.append(h("span", { class: "vid-ins", "data-n": 1, role: "button", tabindex: 0, title: `Ver vídeo: ${v.titulo} (${v.n_eventos} marcas)`, text: "🎥",
-      onclick: (ev) => { ev.stopPropagation(); location.hash = `#/video?v=${v.id}`; } }));
+    if (prev) { prev.dataset.n = Number(prev.dataset.n) + 1; prev.replaceChildren(icono("video"), ` ${prev.dataset.n}`); prev.title = "Varios vídeos de este partido"; continue; }
+    card.append(h("span", { class: "vid-ins", "data-n": 1, role: "button", tabindex: 0, title: `Ver vídeo: ${v.titulo} (${v.n_eventos} marcas)`,
+      onclick: (ev) => { ev.stopPropagation(); location.hash = `#/video?v=${v.id}`; } }, icono("video")));
   }
 }
 

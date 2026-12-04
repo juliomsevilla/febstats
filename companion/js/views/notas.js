@@ -1,7 +1,7 @@
 // Vista «Notas»: notas en Markdown del entrenador, vinculables a temporada / equipo / jugador / partido (o generales).
 // Editor con vista previa, enlaces [[nota]] a lo Obsidian, imágenes, autoguardado con historial de versiones, búsqueda completa y
 // exportación a HTML, Word y PDF (más impresión). Las notas viven en la base de datos (usuario.db), con sus versiones e imágenes; el asistente también las consulta.
-import { h, dialogo, vacioMsg, menu } from "../util.js";
+import { h, dialogo, vacioMsg, menu, icono } from "../util.js";
 import { invoke, MODO, guardarArchivo, enLocal } from "../api.js";
 import { md } from "../md.js";
 import { S, paramHash } from "../state.js";
@@ -131,7 +131,7 @@ function pintarVisor() {
   refs.pv = h("article", { class: "nt-pv mdx", "aria-label": "Nota" }); refs.enlaces = h("div", { class: "nt-enlaces" }); refs.pie = h("small", { class: "nt-pie" });
   refs.vinculo = h("span", { class: "nt-chips" }, chipsDe(e.meta).map((t) => h("i", { text: t })));
   main.replaceChildren(h("div", { class: "nt-cab" }, botonLado(), h("h2", { class: "nt-titulo-fijo", text: n?.titulo || "Nota" }), refs.vinculo,
-    h("button", { type: "button", class: "btn", onclick: relacionadoDeNota }, "🔗 Relacionado")),
+    h("button", { type: "button", class: "btn", onclick: relacionadoDeNota }, icono("enlace"), "Relacionado")),
     h("div", { class: "nt-visor" }, refs.pv), h("div", { class: "nt-base" }, refs.enlaces, refs.pie));
   refs.pie.textContent = n ? `${n.palabras} palabras${e.meta.creada ? ` · creada ${e.meta.creada.slice(0, 19)}` : ""}` : "";
   clicsEnPrevia(refs.pv); pintarPrevia(); pintarEnlaces();
@@ -287,7 +287,7 @@ function sugerirWiki(cm) {
   if (!m) return cerrarWiki();
   const q = plegar(m[1]);
   wItems = [...P.todas.filter((n) => n.id !== P.sel && plegar(n.titulo).includes(q)).map((n) => ({ ...n, ins: nombreEnlace(n) })),
-    ...P.jugadas.filter((j) => plegar(j.titulo).includes(q) || "jugada".includes(q)).map((j) => ({ titulo: `🏀 ${j.titulo}`, meta: { temporada: "Jugada del Playbook", equipo_txt: j.equipo_txt, jugador_txt: j.jugador_txt }, ins: `jugada:${j.id}|${j.titulo.replace(/[\[\]|]/g, "")}` }))].slice(0, 14);
+    ...P.jugadas.filter((j) => plegar(j.titulo).includes(q) || "táctica".includes(q)).map((j) => ({ titulo: j.titulo, meta: { temporada: "Táctica del Playbook", equipo_txt: j.equipo_txt, jugador_txt: j.jugador_txt }, ins: `táctica:${j.id}|${j.titulo.replace(/[\[\]|]/g, "")}` }))].slice(0, 14);
   if (!wItems.length) return cerrarWiki();
   if (!wl) { wl = h("div", { id: "nt-wiki", hidden: true }); document.body.append(wl); }
   wSel = 0; wDesde = { line: c.line, ch: c.ch - m[1].length };
@@ -316,9 +316,9 @@ P.prevToken = 0;
 function marcarEnlaces(raiz) {
   for (const a of raiz.querySelectorAll('a[href^="#wiki="]')) {
     const n = decodeURIComponent(a.getAttribute("href").slice(6));
-    const jm = n.match(/^jugada:(\d+)/);
+    const jm = n.match(/^(?:jugada|t[aá]ctica):(\d+)/);
     if (jm) { // enlace a una jugada del Playbook: se muestra con su miniatura
-      const j = P.jugadas.find((x) => String(x.id) === jm[1]); a.classList.add("wiki", "wiki-jugada"); a.classList.toggle("wiki-nueva", !j); a.title = j ? `Abrir la jugada «${j.titulo}» en el Playbook` : "Esa jugada ya no existe";
+      const j = P.jugadas.find((x) => String(x.id) === jm[1]); a.classList.add("wiki", "wiki-jugada"); a.classList.toggle("wiki-nueva", !j); a.title = j ? `Abrir la táctica «${j.titulo}» en el Playbook` : "Esa táctica ya no existe";
       if (j) { try { const sv = svgJugada(JSON.parse(j.datos), 0, { jugadores: false }); sv.removeAttribute("height"); sv.setAttribute("width", "100%"); a.after(h("span", { class: "nt-mini", "data-jugada": j.id }, sv)); } catch { /* sin miniatura */ } }
       continue;
     }
@@ -327,7 +327,7 @@ function marcarEnlaces(raiz) {
   }
 }
 async function abrirEnlace(nombre) {
-  const jm = nombre.match(/^jugada:(\d+)/); if (jm) { location.hash = `#/playbook?j=${jm[1]}`; return; }
+  const jm = nombre.match(/^(?:jugada|t[aá]ctica):(\d+)/); if (jm) { location.hash = `#/playbook?j=${jm[1]}`; return; }
   const n = resolver(nombre.split("#")[0]);
   if (n) return abrirNota(n.id);
   if (!EDITABLE) return; // solo lectura: no se crean notas desde un enlace roto
@@ -349,7 +349,7 @@ async function documentoDe() {
   marcarEnlaces(tmp);
   for (const mi of tmp.querySelectorAll(".nt-mini")) { // las miniaturas de jugadas pasan a imagen para HTML, Word y PDF
     const sv = mi.querySelector("svg"); if (!sv) continue;
-    try { const img = document.createElement("img"); img.src = await svgAPng(sv, 700); img.alt = "Jugada del Playbook"; img.style.maxWidth = "320px"; mi.replaceChildren(img); } catch { mi.remove(); }
+    try { const img = document.createElement("img"); img.src = await svgAPng(sv, 700); img.alt = "Táctica del Playbook"; img.style.maxWidth = "320px"; mi.replaceChildren(img); } catch { mi.remove(); }
   }
   const m = e.meta, titulo = n?.titulo || "Nota";
   const lineas = [m.temporada && `Temporada ${m.temporada}${m.grupo ? " · " + m.grupo : ""}`, m.equipo_txt && `Equipo: ${m.equipo_txt}`, m.jugador_txt && `Jugador: ${m.jugador_txt}`, m.partido_txt && `Partido: ${m.partido_txt}`, m.creada && `Creada: ${m.creada.slice(0, 19)}`].filter(Boolean);
@@ -453,8 +453,8 @@ function pintarEnlaces() {
   if (!e || !n) { refs.enlaces.replaceChildren(); return; }
   const entrantes = enlazanA(n), salientes = [...new Set(n.enlaces)];
   const chip = (nota, txt) => {
-    const jm = String(txt || "").match(/^jugada:(\d+)/); // menciones a jugadas del Playbook
-    if (jm) { const j = P.jugadas.find((x) => String(x.id) === jm[1]); return j ? h("button", { type: "button", class: "nt-enl", title: "Abrir la jugada en el Playbook", onclick: () => { location.hash = `#/playbook?j=${j.id}`; } }, `🏀 ${j.titulo}`) : h("span", { class: "nt-enl nueva", text: "⚠ jugada que ya no existe" }); }
+    const jm = String(txt || "").match(/^(?:jugada|t[aá]ctica):(\d+)/); // menciones a jugadas del Playbook
+    if (jm) { const j = P.jugadas.find((x) => String(x.id) === jm[1]); return j ? h("button", { type: "button", class: "nt-enl", title: "Abrir la táctica en el Playbook", onclick: () => { location.hash = `#/playbook?j=${j.id}`; } }, icono("tactica"), j.titulo) : h("span", { class: "nt-enl nueva", text: "⚠ táctica que ya no existe" }); }
     return nota ? h("button", { type: "button", class: "nt-enl", onclick: () => abrirNota(nota.id).catch(errorDlg) }, txt || nota.titulo)
       : EDITABLE ? h("button", { type: "button", class: "nt-enl nueva", onclick: () => abrirEnlace(txt) }, txt, " (crear)") : h("span", { class: "nt-enl nueva", text: `⚠ ${txt}` });
   };
@@ -482,15 +482,15 @@ function aplicarVista() {
   requestAnimationFrame(() => P.cm?.refresh());
 }
 const BARRA = [["B", "negrita", "Negrita (Cmd+B)"], ["I", "cursiva", "Cursiva (Cmd+I)"], ["S", "tachado", "Tachado"], ["H1", "h1", "Título 1"], ["H2", "h2", "Título 2"], ["H3", "h3", "Título 3"],
-  ["•", "lista", "Lista"], ["1.", "numerada", "Lista numerada"], ["☐", "tarea", "Lista de tareas"], ["❝", "cita", "Cita"], ["</>", "codigo", "Código en línea"], ["{ }", "bloque", "Bloque de código"],
-  ["▦", "tabla", "Tabla"], ["🔗", "enlace", "Enlace web (Cmd+K)"], ["[[ ]]", "nota", "Enlazar otra nota"], ["Σ", "formula", "Fórmula ($…$)"], ["ⓘ", "aviso", "Aviso (NOTE, TIP, WARNING…)"], ["[^]", "pie", "Nota al pie"], ["―", "regla", "Línea horizontal"]];
+  [{ ico: "lista" }, "lista", "Lista"], ["1.", "numerada", "Lista numerada"], [{ ico: "tarea" }, "tarea", "Lista de tareas"], [{ ico: "cita" }, "cita", "Cita"], ["</>", "codigo", "Código en línea"], ["{ }", "bloque", "Bloque de código"],
+  [{ ico: "tabla" }, "tabla", "Tabla"], [{ ico: "enlace" }, "enlace", "Enlace web (Cmd+K)"], ["[[ ]]", "nota", "Enlazar otra nota"], ["Σ", "formula", "Fórmula ($…$)"], ["ⓘ", "aviso", "Aviso (NOTE, TIP, WARNING…)"], ["[^]", "pie", "Nota al pie"], ["―", "regla", "Línea horizontal"]];
 
 function soltarEditor() { // un Doc de CodeMirror solo puede estar en un editor a la vez: se libera el anterior antes de crear otro
   if (P.cm) { try { P.cm.swapDoc(CodeMirror.Doc("", "markdown")); } catch { /* ya liberado */ } P.cm = null; }
 }
 function aplicarLado() { refs.root?.querySelector(".nt")?.classList.toggle("sin-lado", !P.lado); requestAnimationFrame(() => P.cm?.refresh()); try { localStorage.setItem("nt-lado", P.lado ? "1" : "0"); } catch { /* ignorar */ } }
 function botonLado() {
-  return h("button", { type: "button", class: "btn fantasma nt-b nt-lado-btn", title: "Mostrar u ocultar la lista de notas", "aria-label": "Mostrar u ocultar la lista de notas", onclick: () => { P.lado = !P.lado; aplicarLado(); } }, "☰ Notas");
+  return h("button", { type: "button", class: "btn fantasma nt-b nt-lado-btn", title: "Mostrar u ocultar la lista de notas", "aria-label": "Mostrar u ocultar la lista de notas", onclick: () => { P.lado = !P.lado; aplicarLado(); } }, icono("lista"), "Notas");
 }
 function pintarMain() {
   if (!EDITABLE) return pintarVisor();
@@ -504,8 +504,8 @@ function pintarMain() {
   }
   refs.titulo = h("input", { type: "text", class: "nt-titulo", "aria-label": "Título de la nota", oninput: (ev) => { e.meta.titulo = ev.target.value.trim(); e.metaSucia = true; clearTimeout(e.t); e.t = setTimeout(() => guardarEntrada(e), 800); } });
   refs.vinculo = h("span", { class: "nt-chips" }); refs.archivoTxt = h("small", { class: "nt-archivo" }); refs.estado = h("span", { class: "nt-estado", role: "status" });
-  refs.deshacer = h("button", { type: "button", class: "btn fantasma nt-b", title: "Deshacer (Cmd+Z)", "aria-label": "Deshacer", onmousedown: (ev) => ev.preventDefault(), onclick: () => { P.cm.undo(); P.cm.focus(); } }, "↶");
-  refs.rehacer = h("button", { type: "button", class: "btn fantasma nt-b", title: "Rehacer (Cmd+Mayús+Z)", "aria-label": "Rehacer", onmousedown: (ev) => ev.preventDefault(), onclick: () => { P.cm.redo(); P.cm.focus(); } }, "↷");
+  refs.deshacer = h("button", { type: "button", class: "btn fantasma nt-b", title: "Deshacer (Cmd+Z)", "aria-label": "Deshacer", onmousedown: (ev) => ev.preventDefault(), onclick: () => { P.cm.undo(); P.cm.focus(); } }, icono("deshacer"));
+  refs.rehacer = h("button", { type: "button", class: "btn fantasma nt-b", title: "Rehacer (Cmd+Mayús+Z)", "aria-label": "Rehacer", onmousedown: (ev) => ev.preventDefault(), onclick: () => { P.cm.redo(); P.cm.focus(); } }, icono("rehacer"));
   refs.segVista = h("div", { class: "seg", role: "radiogroup", "aria-label": "Vista" }, [["editor", "Editor"], ["dividida", "Dividida"], ["previa", "Vista previa"]].map(([v, t]) =>
     h("button", { type: "button", role: "radio", "data-v": v, onclick: () => { P.vista = v; aplicarVista(); } }, t)));
   const ficheroImg = h("input", { type: "file", accept: "image/png,image/jpeg,image/gif,image/webp", multiple: true, hidden: true, onchange: (ev) => { subirImagenes([...ev.target.files]); ev.target.value = ""; } });
@@ -513,13 +513,13 @@ function pintarMain() {
   refs.trabajo = h("div", { class: "nt-work" }, refs.ed, refs.pv);
   refs.enlaces = h("div", { class: "nt-enlaces" }); refs.pie = h("small", { class: "nt-pie" });
   main.replaceChildren(
-    h("div", { class: "nt-cab" }, botonLado(), refs.titulo, h("button", { type: "button", class: "btn", onclick: vincular, title: "Cambiar temporada, equipo, jugador o partido" }, refs.vinculo, " ✎"), refs.archivoTxt),
+    h("div", { class: "nt-cab" }, botonLado(), refs.titulo, h("button", { type: "button", class: "btn", onclick: vincular, title: "Cambiar temporada, equipo, jugador o partido" }, refs.vinculo, icono("editar")), refs.archivoTxt),
     h("div", { class: "nt-barra" },
       refs.deshacer, refs.rehacer, h("span", { class: "nt-sep" }),
-      ...BARRA.flatMap(([t, a, ayuda]) => [h("button", { type: "button", class: "btn fantasma nt-b", title: ayuda, "aria-label": ayuda, onmousedown: (ev) => ev.preventDefault(), onclick: () => ACCIONES[a](P.cm) }, t),
-        a === "tabla" ? h("button", { type: "button", class: "btn fantasma nt-b", title: "Insertar imagen (también se puede pegar o arrastrar)", "aria-label": "Insertar imagen", onmousedown: (ev) => ev.preventDefault(), onclick: () => ficheroImg.click() }, "🖼") : null]), ficheroImg),
+      ...BARRA.flatMap(([t, a, ayuda]) => [h("button", { type: "button", class: "btn fantasma nt-b", title: ayuda, "aria-label": ayuda, onmousedown: (ev) => ev.preventDefault(), onclick: () => ACCIONES[a](P.cm) }, t.ico ? icono(t.ico) : t),
+        a === "tabla" ? h("button", { type: "button", class: "btn fantasma nt-b", title: "Insertar imagen (también se puede pegar o arrastrar)", "aria-label": "Insertar imagen", onmousedown: (ev) => ev.preventDefault(), onclick: () => ficheroImg.click() }, icono("imagen")) : null]), ficheroImg),
     h("div", { class: "nt-barra2" }, refs.segVista, h("span", { class: "nt-sep" }),
-      h("button", { type: "button", class: "btn", onclick: () => historial() }, "Historial"), h("button", { type: "button", class: "btn", title: "Jugadas, vídeos y otras notas relacionados con esta", onclick: relacionadoDeNota }, "🔗 Relacionado"),
+      h("button", { type: "button", class: "btn", onclick: () => historial() }, "Historial"), h("button", { type: "button", class: "btn", title: "Tácticas, vídeos y otras notas relacionados con esta", onclick: relacionadoDeNota }, icono("enlace"), "Relacionado"),
       menu("Exportar", [
         { texto: "Página web (HTML)", accion: () => exportar("html") },
         { texto: "Word (.docx)", accion: () => exportar("docx") },

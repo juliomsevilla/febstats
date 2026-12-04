@@ -1,6 +1,6 @@
 // Vista "Asistente" (solo escritorio): chat con IA sobre TODOS los datos descargados (varias divisiones y temporadas)
 // y sobre las notas de vídeo del entrenador. Modo partido: respuestas muy breves para usarlo en directo.
-import { h, vacioMsg, dialogo } from "../util.js";
+import { h, vacioMsg, dialogo, icono } from "../util.js";
 import { invoke, escuchar as alEvento, enLocal, MODO } from "../api.js";
 import { S } from "../state.js";
 import { hidratar } from "../graficos.js";
@@ -47,7 +47,7 @@ async function adjuntar(root) {
   await cargarAdjuntos(); pintar(root);
 }
 async function quitarAdjunto(root, nombre) { await invoke("ia_quitar_adjunto", { chatId: A.chat, nombre }); await cargarAdjuntos(); pintar(root); }
-const chipsAdjuntos = (root) => A.adjuntos.length ? h("div", { class: "ia-adj" }, A.adjuntos.map((a) => h("span", { class: "ia-chip", title: `${a.caracteres.toLocaleString("es-ES")} caracteres de texto` }, "📎 " + a.nombre, h("button", { type: "button", "aria-label": "Quitar " + a.nombre, onclick: () => quitarAdjunto(root, a.nombre) }, "✕")))) : null;
+const chipsAdjuntos = (root) => A.adjuntos.length ? h("div", { class: "ia-adj" }, A.adjuntos.map((a) => h("span", { class: "ia-chip", title: `${a.caracteres.toLocaleString("es-ES")} caracteres de texto` }, icono("clip"), a.nombre, h("button", { type: "button", "aria-label": "Quitar " + a.nombre, onclick: () => quitarAdjunto(root, a.nombre) }, icono("cerrar"))))) : null;
 
 async function cargarEquipos(root) {
   A.equipos = []; A.jugadores = [];
@@ -185,20 +185,20 @@ function pintar(root) {
   const sugerencias = ["¿Cuáles son los puntos fuertes y débiles de este equipo?", "¿Quién es el jugador más eficiente y por qué?", "Resume mis notas de vídeo sobre el rival", "Compara a este jugador con sus temporadas anteriores"];
   const lat = h("div", { class: "ia-lat" }, h("button", { type: "button", class: "btn primario", onclick: async () => { A.chat = await invoke("crear_chat"); A.mensajes = []; A.chats = await invoke("listar_chats"); pintar(root); } }, "+ Nueva"),
     ...A.chats.map((c) => h("div", { class: "ia-chat" + (c.id === A.chat ? " sel" : "") }, h("button", { type: "button", onclick: () => elegirChat(root, c.id), text: c.titulo }),
-      h("button", { type: "button", class: "btn fantasma", "aria-label": "Borrar conversación", onclick: async () => { await invoke("borrar_chat", { id: c.id }); A.chat = null; await vistaIA(root); } }, "✕"))));
+      h("button", { type: "button", class: "btn fantasma", "aria-label": "Borrar conversación", onclick: async () => { await invoke("borrar_chat", { id: c.id }); A.chat = null; await vistaIA(root); } }, icono("cerrar")))));
   root.replaceChildren(h("div", { class: "ia-root" },
     h("div", { class: "vid-cab" }, h("b", { class: "vid-h", text: "Asistente" }),
       sel(A.grupos.map((g) => [g.db, `${g.temporada} · ${g.competicion} ${g.grupo.replace(/"/g, "")}`]), A.grupo, (v) => { A.grupo = v; A.equipo = ""; A.jugador = ""; cargarEquipos(root); }, "Todos los datos"),
       A.grupo ? sel(A.equipos.map((e) => [e, e]), A.equipo, (v) => { A.equipo = v; A.jugador = ""; cargarEquipos(root); }, "Equipo…") : null,
       A.equipo ? sel(A.jugadores.map((j) => [j, j]), A.jugador, (v) => { A.jugador = v; }, "Jugador…") : null,
       h("label", { class: "ia-breve", title: "Respuestas de 3 frases máximo, para usar durante el partido" }, h("input", { type: "checkbox", checked: A.breve || null, onchange: (e) => { A.breve = e.target.checked; try { localStorage.setItem("ia-breve", A.breve ? "1" : "0"); } catch { /* ignorar */ } entrada.placeholder = A.breve ? "Pregunta rápida (modo partido)…" : "Pregunta…"; } }), " Modo partido"),
-      h("button", { type: "button", class: "btn peq", style: "margin-left:auto", onclick: () => { location.hash = "#/ajustes?tab=ia"; } }, "⚙ Ajustes")),
+      h("button", { type: "button", class: "btn peq", style: "margin-left:auto", onclick: () => { location.hash = "#/ajustes?tab=ia"; } }, icono("ajustes"), "Ajustes")),
     h("div", { class: "ia-cuerpo" }, lat,
       h("div", { class: "ia-main" },
         h("div", { class: "ia-msgs" }, ...(A.mensajes.length || A.ocupado ? burbujas() : [A.error ? h("div", { class: "ia-m ia ia-err", text: A.error }) : null, h("div", { class: "ia-vacio" }, h("p", { text: "Pregúntame sobre cualquier equipo, jugador, división o temporada que hayas descargado, o sobre tus notas de vídeo." }),
           h("div", { class: "ia-sug" }, sugerencias.map((s) => h("button", { type: "button", class: "btn", onclick: () => enviar(root, s) }, s))))])),
         configIA(root), chipsAdjuntos(root),
-        h("div", { class: "ia-input" }, puedeAdjuntar() ? h("button", { type: "button", class: "btn", title: "Adjuntar PDF, Word, texto, CSV… (la IA lee su texto)", "aria-label": "Adjuntar archivo", onclick: () => adjuntar(root) }, "📎") : null, entrada, h("button", { type: "button", class: "btn primario", disabled: A.ocupado || null, onclick: () => { const t = entrada.value; entrada.value = ""; enviar(root, t); } }, "Enviar"))))));
+        h("div", { class: "ia-input" }, puedeAdjuntar() ? h("button", { type: "button", class: "btn", title: "Adjuntar PDF, Word, texto, CSV… (la IA lee su texto)", "aria-label": "Adjuntar archivo", onclick: () => adjuntar(root) }, icono("clip")) : null, entrada, h("button", { type: "button", class: "btn primario", disabled: A.ocupado || null, onclick: () => { const t = entrada.value; entrada.value = ""; enviar(root, t); } }, "Enviar"))))));
   const caja = document.querySelector(".ia-msgs"); if (caja) caja.scrollTop = caja.scrollHeight;
   entrada.focus();
 }

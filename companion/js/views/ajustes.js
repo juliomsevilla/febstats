@@ -46,7 +46,7 @@ async function panelCarpetas(cont) {
       h("div", { class: "vid-herr" },
         h("button", { type: "button", class: "btn", onclick: async () => { const n = await elegirCarpeta(x.ruta); if (n) cambiar(x.clave, n); } }, "Cambiar…"),
         x.personalizada ? h("button", { type: "button", class: "btn fantasma", onclick: () => cambiar(x.clave, null) }, "Restablecer") : null)))),
-    h("p", { class: "vid-ayuda", text: `Carpeta de FEBstats: ${r.base}. Es siempre la misma (se crea la primera vez y, al actualizar la app, se reutiliza con todo lo que contiene). Dentro están data (todo lo importante: datos de la FEB, notas, jugadas, vídeos y marcas), capturas, videos, bin, informes e imagenes (escudos y caras de la FEB), más copias (copias de seguridad) y config.json (ajustes y clave de IA).` }), msg,
+    h("p", { class: "vid-ayuda", text: `Carpeta de FEBstats: ${r.base}. Es siempre la misma (se crea la primera vez y, al actualizar la app, se reutiliza con todo lo que contiene). Dentro están data (todo lo importante: datos de la FEB, notas, tácticas, vídeos y marcas), capturas, videos, bin, informes e imagenes (escudos y caras de la FEB), más copias (copias de seguridad) y config.json (ajustes y clave de IA).` }), msg,
     await tarjetaCopias(cont));
 }
 
@@ -63,7 +63,7 @@ async function tarjetaCopias(cont) {
     restaurar._pend = null; try { msg.textContent = await invoke("restaurar_copia", { ruta: c.ruta }); } catch (e) { msg.textContent = String(e); }
   };
   return h("div", { class: "card", style: { marginTop: "14px" } }, h("h2", { text: "Copias de seguridad de tus anotaciones" }),
-    h("p", { class: "vid-ayuda", text: `Se guardan solas (al actualizar, antes de restaurar y cada pocas horas de uso; se conservan las 10 automáticas, 10 manuales, 3 de antes de actualizar y 3 de antes de restaurar más recientes) en la carpeta «copias» de FEBstats, fuera de la aplicación, así que no se borra al desinstalarla: ${est.carpeta_segura ? est.carpeta_segura + "/copias" : "no disponible"}. Incluyen vídeos, vínculos, marcas, botones, chats, jugadas, notas e imágenes.` }),
+    h("p", { class: "vid-ayuda", text: `Se guardan solas (al actualizar, antes de restaurar y cada pocas horas de uso; se conservan las 10 automáticas, 10 manuales, 3 de antes de actualizar y 3 de antes de restaurar más recientes) en la carpeta «copias» de FEBstats, fuera de la aplicación, así que no se borra al desinstalarla: ${est.carpeta_segura ? est.carpeta_segura + "/copias" : "no disponible"}. Incluyen vídeos, vínculos, marcas, botones, chats, tácticas, notas e imágenes.` }),
     h("div", { class: "vid-herr" }, h("button", { type: "button", class: "btn primario", onclick: nueva }, "Crear copia ahora")),
     copias.length ? h("div", null, copias.map((c) => h("div", { class: "cop-fila" }, h("span", { text: `${fecha(c.nombre)} · ${motivo[c.motivo.replace(/-\d+$/, "")] || c.motivo}` }), h("span", { class: "vid-ayuda", text: `${c.videos} vídeos · ${c.marcas} marcas` }),
       h("button", { type: "button", class: "btn", onclick: () => restaurar(c) }, "Restaurar")))) : h("p", { class: "vid-ayuda", text: "Aún no hay copias." }),

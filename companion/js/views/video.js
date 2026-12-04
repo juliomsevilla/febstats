@@ -1,6 +1,6 @@
 // Sección «Vídeo»: portada con la biblioteca (#/video), editor de un vídeo (#/video?v=ID[&t=SEG]) y listas de
 // reproducción con las jugadas de todos los vídeos (#/video?lista=1). La IA nunca ve el vídeo: solo el texto de las marcas.
-import { h, vacioMsg } from "../util.js";
+import { h, vacioMsg, icono } from "../util.js";
 import { invoke, enEscritorio } from "../api.js";
 import { paramHash } from "../state.js";
 import { idTecla, RESERVADAS } from "./video-teclas.js";
@@ -55,7 +55,7 @@ export async function panelBotones(cuerpo) {
       ...botones.map((b) => h("div", { class: "vid-edit-fila" },
         campo(b, "nombre", "text"), campo(b, "color", "color"), atajo(b), campo(b, "categoria", "text"),
         campo(b, "pre_s", "number", { min: 0, step: 1, class: "corto" }), campo(b, "post_s", "number", { min: 0, step: 1, class: "corto" }),
-        h("button", { type: "button", class: "btn fantasma", "aria-label": "Borrar botón", onclick: async () => { await invoke("borrar_boton", { id: b.id }); pintarEd(); } }, "✕"))),
+        h("button", { type: "button", class: "btn fantasma", "aria-label": "Borrar botón", onclick: async () => { await invoke("borrar_boton", { id: b.id }); pintarEd(); } }, icono("cerrar")))),
       h("button", { type: "button", class: "btn primario", onclick: async () => { await invoke("guardar_boton", { boton: { nombre: "Nuevo botón", color: "#3a7ca5", pre_s: 5, post_s: 5 } }); pintarEd(); } }, "+ Añadir botón"), msg);
   };
   await pintarEd();

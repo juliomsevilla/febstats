@@ -1,5 +1,5 @@
 // Inspector lateral: contexto en foco (equipo, jugador, partido), documentos relacionados y nota rápida vinculada.
-import { h } from "../util.js";
+import { h, icono } from "../util.js";
 import { invoke, enEscritorio } from "../api.js";
 import { contextoActual, chipsDe } from "./vinculo.js";
 import { panelRelacionado } from "./relacionado.js";
@@ -33,7 +33,7 @@ export async function pintarInspector() {
   } }, "Guardar nota");
   panel.replaceChildren(
     h("header", { class: "insp-cab" }, h("b", { text: "Inspector" }),
-      h("button", { type: "button", class: "btn fantasma", title: "Cerrar (Esc)", "aria-label": "Cerrar el inspector", onclick: () => alternarInspector(false) }, "✕")),
+      h("button", { type: "button", class: "btn fantasma", title: "Cerrar (Esc)", "aria-label": "Cerrar el inspector", onclick: () => alternarInspector(false) }, icono("cerrar"))),
     h("section", null, h("h3", { text: "En foco" }),
       hay ? h("ul", { class: "insp-ctx" }, chipsDe(ctx).map((c) => h("li", { text: c }))) : h("p", { class: "insp-vacio", text: "Elige un equipo, jugador o partido en la barra superior." })),
     enEscritorio ? h("section", null, h("h3", { text: "Nota rápida" }), texto, h("div", { class: "insp-acciones" }, guardar, aviso)) : null,

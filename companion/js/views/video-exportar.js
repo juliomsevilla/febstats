@@ -1,5 +1,5 @@
 // Exportar a un solo MP4 los recortes que se vean en la lista de reproducción, con portada opcional antes de cada uno.
-import { h, dialogo } from "../util.js";
+import { h, dialogo, icono } from "../util.js";
 import { invoke, escuchar } from "../api.js";
 import { fmt, videoEl, sistemasDe } from "./video-comun.js";
 import { asegurarConversor } from "./video-conv.js";
@@ -80,8 +80,8 @@ export async function dialogoExportar(lista, videos, docs, alCerrar) {
         h("td", { class: "vexp-por" }, casilla(f.cfg.usar, "Portada antes de este recorte", (v) => { f.cfg.usar = v; guardarCfg(clave, f.cfg); pintar(); }),
           h("button", { type: "button", class: "btn peq", onclick: async () => editarPortada({ clave, cfg: f.cfg, nombre: f.nombre, datos: await datosDe(f.m, f.v), alCerrar: pintar }) }, "Editar…")),
         h("td", { text: `${Math.round(f.m.t_fin - f.m.t_ini)} s` }),
-        h("td", { class: "vexp-orden" }, h("button", { type: "button", class: "btn fantasma vid-b", "aria-label": "Subir", disabled: i === 0 || null, onclick: () => { [filas[i - 1], filas[i]] = [filas[i], filas[i - 1]]; pintar(); } }, "↑"),
-          h("button", { type: "button", class: "btn fantasma vid-b", "aria-label": "Bajar", disabled: i === filas.length - 1 || null, onclick: () => { [filas[i + 1], filas[i]] = [filas[i], filas[i + 1]]; pintar(); } }, "↓")));
+        h("td", { class: "vexp-orden" }, h("button", { type: "button", class: "btn fantasma vid-b", "aria-label": "Subir", disabled: i === 0 || null, onclick: () => { [filas[i - 1], filas[i]] = [filas[i], filas[i - 1]]; pintar(); } }, icono("arriba")),
+          h("button", { type: "button", class: "btn fantasma vid-b", "aria-label": "Bajar", disabled: i === filas.length - 1 || null, onclick: () => { [filas[i + 1], filas[i]] = [filas[i], filas[i + 1]]; pintar(); } }, icono("abajo"))));
     }));
   };
   let dejar = null, trabajando = false;

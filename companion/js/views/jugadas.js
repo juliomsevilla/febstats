@@ -1,7 +1,7 @@
-// Vista «Playbook»: diseñador de jugadas (pizarra con pista media o completa, pasos y reproducción), biblioteca por colecciones y
-// vinculación con partidos, jugadores, notas y vídeos. Las jugadas se guardan en usuario.db; el asistente las lee como texto.
+// Vista «Playbook»: diseñador de tácticas (pizarra con pista media o completa, pasos y reproducción), biblioteca por colecciones y
+// vinculación con partidos, jugadores, notas y vídeos. Las tácticas se guardan en usuario.db; el asistente las lee como texto.
 // En el iPad (modo local) es solo un visor: se ven y se reproducen, no se editan.
-import { h, dialogo, vacioMsg, menu } from "../util.js";
+import { h, dialogo, vacioMsg, menu, icono } from "../util.js";
 import { invoke, enLocal, MODO, guardarArchivo } from "../api.js";
 import { S, paramHash } from "../state.js";
 import { crearPizarra, svgJugada, aPng } from "../pizarra.js";
@@ -21,7 +21,7 @@ try { P.lado = localStorage.getItem("jg-lado") !== "0"; P.ritmo = localStorage.g
 let refs = {};
 const msg = (e) => (typeof e === "string" ? e : e?.message || String(e));
 const errorDlg = (e) => dialogo("No se pudo completar", h("p", { text: msg(e) }));
-const nombreArchivo = (t) => (t || "jugada").replace(/[\\/:*?"<>|\n\r]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "jugada";
+const nombreArchivo = (t) => (t || "táctica").replace(/[\\/:*?"<>|\n\r]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 80) || "táctica";
 const horaCorta = () => new Date().toLocaleTimeString("es-ES");
 const estado = (t, mal = false) => { if (refs.estado) { refs.estado.textContent = t; refs.estado.classList.toggle("mal", mal); } };
 const ctxDe = (j) => ({ temporada: j.temporada || "", grupo: j.grupo || "", partido: j.partido || "", partido_txt: j.partido_txt || "", equipo: j.equipo || "", equipo_txt: j.equipo_txt || "", jugador: j.jugador || "", jugador_txt: j.jugador_txt || "" });
@@ -77,21 +77,21 @@ function pintarLista() {
     sel("jg-f-t", "Temporada", f.temporada, [["", "Todas"], ...unicos("temporada").map((x) => [x, x])], (v) => { f.temporada = v; pintarLista(); }),
     sel("jg-f-e", "Equipo", f.equipo, [["", "Todos"], ...unicos("equipo_txt").map((x) => [x, x])], (v) => { f.equipo = v; pintarLista(); }),
     sel("jg-f-j", "Jugador", f.jugador, [["", "Todos"], ...unicos("jugador_txt").map((x) => [x, x])], (v) => { f.jugador = v; pintarLista(); }));
-  refs.cuenta.replaceChildren(`${visibles.length} jugada${visibles.length === 1 ? "" : "s"}${visibles.length !== P.lista.length ? ` de ${P.lista.length}` : ""} `,
-    visibles.length ? h("button", { type: "button", class: "btn fantasma jg-b", title: "Todas las jugadas de la lista (con los filtros activos) en un solo PDF", onclick: hojaVisibles }, `📄 PDF (${visibles.length})`) : "");
+  refs.cuenta.replaceChildren(`${visibles.length} táctica${visibles.length === 1 ? "" : "s"}${visibles.length !== P.lista.length ? ` de ${P.lista.length}` : ""} `,
+    visibles.length ? h("button", { type: "button", class: "btn fantasma jg-b", title: "Todas las tácticas de la lista (con los filtros activos) en un solo PDF", onclick: hojaVisibles }, icono("pdf"), `PDF (${visibles.length})`) : "");
   const grupos = new Map();
   for (const j of visibles) { const k = j.coleccion || ""; if (!grupos.has(k)) grupos.set(k, new Map()); const sc = grupos.get(k); const sk = j.seccion || ""; if (!sc.has(sk)) sc.set(sk, []); sc.get(sk).push(j); }
   const nodos = [];
   for (const [col, secs] of [...grupos].sort((a, b) => (a[0] || "￿").localeCompare(b[0] || "￿", "es"))) {
-    nodos.push(h("div", { class: "jg-col" }, h("b", { text: col || "Sin colección" }), EDITABLE && col ? h("button", { type: "button", class: "btn fantasma jg-b", title: "Renombrar la colección", onclick: () => renombrarColeccion(col) }, "✎") : null,
-      EDITABLE && col ? h("button", { type: "button", class: "btn fantasma jg-b", title: "Imprimir o exportar a PDF la colección", onclick: () => hoja(P.lista.filter((j) => j.coleccion === col), col) }, "🖨") : null));
+    nodos.push(h("div", { class: "jg-col" }, h("b", { text: col || "Sin colección" }), EDITABLE && col ? h("button", { type: "button", class: "btn fantasma jg-b", title: "Renombrar la colección", onclick: () => renombrarColeccion(col) }, icono("editar")) : null,
+      EDITABLE && col ? h("button", { type: "button", class: "btn fantasma jg-b", title: "Imprimir o exportar a PDF la colección", onclick: () => hoja(P.lista.filter((j) => j.coleccion === col), col) }, icono("imprimir")) : null));
     for (const [sec, js] of secs) {
       if (sec) nodos.push(h("div", { class: "jg-sec", text: sec }));
       for (const j of js) nodos.push(h("button", { type: "button", class: "jg-item", "aria-current": j.id === P.sel ? "true" : null, onclick: () => abrir(j.id).catch(errorDlg) },
         miniatura(j), h("span", { class: "jg-it" }, h("b", { text: j.titulo }), h("span", { class: "nt-chips" }, chipsDe(ctxDe(j)).slice(1).map((t) => h("i", { text: t }))))));
     }
   }
-  refs.items.replaceChildren(...(nodos.length ? nodos : [h("p", { class: "nt-vacio", text: P.lista.length ? "Ninguna jugada coincide." : EDITABLE ? "Aún no hay jugadas. Crea la primera con «Nueva jugada»." : "No hay jugadas en este iPad. Llévalas desde el Mac (Ajustes → Descarga de datos → «Llevar los datos al iPad»)." })]));
+  refs.items.replaceChildren(...(nodos.length ? nodos : [h("p", { class: "nt-vacio", text: P.lista.length ? "Ninguna táctica coincide." : EDITABLE ? "Aún no hay tácticas. Crea la primera con «Nueva táctica»." : "No hay tácticas en este iPad. Llévalas desde el Mac (Ajustes → Descarga de datos → «Llevar los datos al iPad»)." })]));
 }
 function renombrarColeccion(col) {
   const inp = h("input", { type: "text", value: col }); const d = dialogo("Renombrar colección", h("div", { class: "nt-form" }, inp, h("div", { class: "nt-acciones" }, h("button", { type: "button", class: "btn", onclick: () => d.close() }, "Cancelar"),
@@ -103,12 +103,12 @@ async function abrir(id, recargar = false) {
   const prev = entradaDe(P.sel); if (prev && prev.sucia) guardar(prev, true);
   let e = entradaDe(id);
   if (!e || recargar) {
-    const j = P.lista.find((x) => x.id === id); if (!j) throw new Error("Esa jugada ya no existe.");
+    const j = P.lista.find((x) => x.id === id); if (!j) throw new Error("Esa táctica ya no existe.");
     let datos; try { datos = await conFicha(j, normalizar(JSON.parse(j.datos))); } catch { datos = vacia(); }
     e = { j: { ...j, datos: undefined }, datos, guardado: JSON.stringify(datos), sucia: false }; P.entradas.set(id, e);
   }
   P.sel = id; P.seleccion = null;
-  if (innerWidth <= 900) P.lado = false; // pantalla estrecha: al abrir una jugada se oculta la biblioteca
+  if (innerWidth <= 900) P.lado = false; // pantalla estrecha: al abrir una táctica se oculta la biblioteca
   refs.root.querySelector(".jg")?.classList.toggle("sin-lado", !P.lado);
   pintarLista(); pintarMain();
 }
@@ -117,7 +117,7 @@ async function abrir(id, recargar = false) {
 function nuevaJugada() {
   const v = { titulo: "", pista: "media", ataque: "Horns (cuerno)", defensa: "Individual", coleccion: P.f.coleccion && P.f.coleccion !== "\x00" ? P.f.coleccion : "" };
   const caja = h("div", { class: "nt-form" });
-  const d = dialogo("Nueva jugada", caja, "Empieza con una formación y dibuja los pasos. Se vincula a lo que tengas filtrado en la app.");
+  const d = dialogo("Nueva táctica", caja, "Empieza con una formación y dibuja los pasos. Se vincula a lo que tengas filtrado en la app.");
   const pintarForm = () => caja.replaceChildren(
     h("div", { class: "campo" }, h("label", { text: "Título" }), h("input", { type: "text", value: v.titulo, placeholder: "Ej.: Horns – pick and roll lado derecho", oninput: (ev) => { v.titulo = ev.target.value; } })),
     h("div", { class: "campo" }, h("label", { text: "Pista" }), h("div", { class: "seg", role: "radiogroup" }, [["media", "Media pista"], ["completa", "Pista completa"]].map(([k, t]) => h("button", { type: "button", role: "radio", "aria-checked": String(v.pista === k), class: v.pista === k ? "on" : "", onclick: () => { v.pista = k; pintarForm(); } }, t)))),
@@ -130,11 +130,11 @@ function nuevaJugada() {
       try {
         const datos = v.ataque ? conFormacion(v.pista, v.ataque, v.defensa) : vacia(v.pista);
         const ctx = contextoActual();
-        const j = { titulo: v.titulo.trim() || (v.ataque || "Jugada nueva"), coleccion: v.coleccion.trim(), seccion: "", descripcion: "", orden: P.lista.length, ...ctx };
+        const j = { titulo: v.titulo.trim() || (v.ataque || "Táctica nueva"), coleccion: v.coleccion.trim(), seccion: "", descripcion: "", orden: P.lista.length, ...ctx };
         const id = await invoke("guardar_jugada", { jugada: { ...j, datos: JSON.stringify(datos), texto: describir(datos), pista: datos.pista } });
         await refrescar(); await abrir(id);
       } catch (x) { errorDlg(x); }
-    } }, "Crear jugada")));
+    } }, "Crear táctica")));
   pintarForm();
 }
 
@@ -144,7 +144,7 @@ function confirmar(titulo, texto, boton, onOk) {
 }
 function borrarJugada() {
   const e = entradaDe(P.sel); if (!e) return;
-  confirmar("Borrar jugada", `«${e.j.titulo}» se borrará del playbook. Las notas o marcas que la mencionen quedarán con un enlace roto.`, "Borrar", async () => {
+  confirmar("Borrar táctica", `«${e.j.titulo}» se borrará del playbook. Las notas o marcas que la mencionen quedarán con un enlace roto.`, "Borrar", async () => {
     try { clearTimeout(e.t); await e.cola; await invoke("borrar_jugada", { id: e.j.id }); P.entradas.delete(e.j.id); P.sel = null; await refrescar(); pintar(); } catch (x) { errorDlg(x); }
   });
 }
@@ -174,7 +174,7 @@ async function importarJson(fichero) {
     const t = JSON.parse(await fichero.text()); const datos = normalizar(t.datos || t);
     const id = await invoke("guardar_jugada", { jugada: { titulo: t.titulo || fichero.name.replace(/\.json$/i, ""), descripcion: t.descripcion || "", datos: JSON.stringify(datos), texto: describir(datos), pista: datos.pista, ...contextoActual(), orden: P.lista.length } });
     await refrescar(); await abrir(id);
-  } catch (x) { errorDlg("El archivo no es una jugada válida: " + msg(x)); }
+  } catch (x) { errorDlg("El archivo no es una táctica válida: " + msg(x)); }
 }
 const hojaVisibles = () => hoja(P.lista.filter(pasa), "Playbook");
 /** Escudo del equipo y caras de los jugadores asignados a fichas, incrustados (data URL) en la cabecera de la hoja. */
@@ -203,7 +203,7 @@ const CSS_HOJA = `.hj{break-inside:avoid-page;margin:0 0 18px;padding-bottom:10p
 async function hoja(js, titulo) {
   if (!js.length) return;
   const casilla = h("input", { type: "checkbox", checked: P.textosAuto || null, onchange: (ev) => { P.textosAuto = ev.target.checked; try { localStorage.setItem("jg-textos", P.textosAuto ? "1" : "0"); } catch { /* ignorar */ } } });
-  const d = dialogo("Hoja del playbook", h("div", { class: "nt-form" }, h("p", { text: `${js.length} jugada${js.length === 1 ? "" : "s"}, tres croquis por fila. Tus notas de cada paso y la descripción se incluyen siempre que estén escritas.` }),
+  const d = dialogo("Hoja del playbook", h("div", { class: "nt-form" }, h("p", { text: `${js.length} táctica${js.length === 1 ? "" : "s"}, tres croquis por fila. Tus notas de cada paso y la descripción se incluyen siempre que estén escritas.` }),
     h("label", { class: "jg-chk" }, casilla, " Incluir también los textos predefinidos (generados a partir del dibujo)"),
     h("div", { class: "nt-acciones" },
       h("button", { type: "button", class: "btn", disabled: MODO === "nativo" ? null : true, title: MODO === "nativo" ? "" : "Solo en la app del Mac: aquí usa Imprimir → Guardar como PDF", onclick: async () => {
@@ -223,19 +223,19 @@ function pedirTexto(valor) {
     const d = dialogo("Texto", h("div", { class: "nt-form" }, i, h("div", { class: "nt-acciones" }, h("button", { type: "button", class: "btn", onclick: () => { d.close(); res(null); } }, "Cancelar"), h("button", { type: "button", class: "btn primario", onclick: ok }, "Aceptar"))));
     i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") ok(); }); d.addEventListener("close", () => res(null), { once: true }); setTimeout(() => i.focus(), 50); });
 }
-const botonLado = () => h("button", { type: "button", class: "btn fantasma nt-b nt-lado-btn", title: "Mostrar u ocultar la biblioteca", "aria-label": "Mostrar u ocultar la biblioteca", onclick: () => { P.lado = !P.lado; refs.root.querySelector(".jg")?.classList.toggle("sin-lado", !P.lado); try { localStorage.setItem("jg-lado", P.lado ? "1" : "0"); } catch { /* ignorar */ } } }, "☰ Biblioteca");
+const botonLado = () => h("button", { type: "button", class: "btn fantasma nt-b nt-lado-btn", title: "Mostrar u ocultar la biblioteca", "aria-label": "Mostrar u ocultar la biblioteca", onclick: () => { P.lado = !P.lado; refs.root.querySelector(".jg")?.classList.toggle("sin-lado", !P.lado); try { localStorage.setItem("jg-lado", P.lado ? "1" : "0"); } catch { /* ignorar */ } } }, icono("lista"), "Biblioteca");
 
 function pintarPasos() {
   const e = entradaDe(P.sel); if (!refs.pasos || !e || !P.pz) return;
   const D = P.pz.datos, k = P.pz.paso, rep = P.pz.reproduciendo;
   refs.pasos.replaceChildren(...[
-    h("button", { type: "button", class: "btn fantasma nt-b", "aria-label": "Paso anterior", onclick: () => P.pz.irAPaso(k - 1) }, "◀"),
+    h("button", { type: "button", class: "btn fantasma nt-b", "aria-label": "Paso anterior", onclick: () => P.pz.irAPaso(k - 1) }, icono("anterior")),
     ...D.pasos.map((p, i) => h("button", { type: "button", class: "jg-paso" + (i === k ? " on" : ""), onclick: () => P.pz.irAPaso(i), ondblclick: EDITABLE ? async () => { const n = await pedirTexto(p.nombre); if (n) { P.pz.irAPaso(i); P.pz.renombrarPaso(n); } } : null, title: "Doble clic para renombrar" }, p.nombre)),
-    h("button", { type: "button", class: "btn fantasma nt-b", "aria-label": "Paso siguiente", onclick: () => P.pz.irAPaso(k + 1) }, "▶"),
+    h("button", { type: "button", class: "btn fantasma nt-b", "aria-label": "Paso siguiente", onclick: () => P.pz.irAPaso(k + 1) }, icono("siguiente")),
     EDITABLE ? h("button", { type: "button", class: "btn nt-b", title: "Añade un paso copiando las posiciones del actual", onclick: () => P.pz.anadirPaso() }, "+ Añadir paso") : null,
     EDITABLE ? h("button", { type: "button", class: "btn fantasma nt-b", title: "Eliminar el paso actual", disabled: D.pasos.length < 2 ? true : null, onclick: () => P.pz.borrarPaso() }, "Quitar paso") : null,
     h("span", { class: "nt-sep" }),
-    h("button", { type: "button", class: "btn primario nt-b", onclick: () => (P.pz.reproduciendo ? P.pz.parar() : P.pz.reproducir({ ritmo: P.ritmo, bucle: P.bucle })) }, rep ? "■ Parar" : "▶ Reproducir"),
+    h("button", { type: "button", class: "btn primario nt-b", onclick: () => (P.pz.reproduciendo ? P.pz.parar() : P.pz.reproducir({ ritmo: P.ritmo, bucle: P.bucle })) }, icono(rep ? "parar" : "play"), rep ? "Parar" : "Reproducir"),
     h("select", { "aria-label": "Ritmo", title: "Velocidad de la reproducción", onchange: (ev) => { P.ritmo = ev.target.value; P.pz.ritmo(P.ritmo); try { localStorage.setItem("jg-ritmo", P.ritmo); } catch { /* ignorar */ } } }, [["lento", "Lento"], ["normal", "Normal"], ["rapido", "Rápido"]].map(([v, t]) => h("option", { value: v, selected: v === P.ritmo || null }, t))),
     h("label", { class: "jg-chk" }, h("input", { type: "checkbox", checked: P.bucle || null, onchange: (ev) => { P.bucle = ev.target.checked; } }), " Bucle")].filter(Boolean));
 }
@@ -247,10 +247,10 @@ async function pintarPanel() {
   const cuerpo = h("div", { class: "jg-panel-c" });
   refs.panel.replaceChildren(h("div", { class: "tabs" }, tabs.map(([v, t]) => h("button", { type: "button", role: "tab", "aria-selected": String(P.tab === v), onclick: () => { P.tab = v; pintarPanel(); } }, t))), cuerpo);
   if (P.tab === "desc") {
-    const ta = h("textarea", { class: "jg-desc", placeholder: "Describe la jugada: cuándo usarla, lecturas, variantes… Admite Markdown y enlaces [[nota]] y [[jugada:ID|título]].", disabled: EDITABLE ? null : true, oninput: (ev) => { e.j.descripcion = ev.target.value; programar(e); } }); ta.value = e.j.descripcion || "";
+    const ta = h("textarea", { class: "jg-desc", placeholder: "Describe la táctica: cuándo usarla, lecturas, variantes… Admite Markdown y enlaces [[nota]] y [[táctica:ID|título]].", disabled: EDITABLE ? null : true, oninput: (ev) => { e.j.descripcion = ev.target.value; programar(e); } }); ta.value = e.j.descripcion || "";
     const prev = h("div", { class: "mdx jg-prev" });
     const ver = async () => { try { await cargarLibs(); prev.innerHTML = renderizar(ta.value); await hidratarImagenes(prev, (n) => invoke("notas_leer_imagen", { nombre: n })); } catch { prev.innerHTML = md(ta.value, { blando: true }); } }; // sin las bibliotecas (iPad en un solo archivo): Markdown básico
-    const enlazar = EDITABLE ? h("div", { class: "jg-fila" }, h("button", { type: "button", class: "btn", onclick: async () => { const m = await elegirDocumento({ tipos: ["nota", "jugada"], excluir: { tipo: "jugada", id: String(e.j.id) } }); if (m) { const i = ta.selectionStart ?? ta.value.length; ta.setRangeText(m, i, ta.selectionEnd ?? i, "end"); ta.dispatchEvent(new Event("input")); ta.focus(); } } }, "🔗 Enlazar nota o jugada"),
+    const enlazar = EDITABLE ? h("div", { class: "jg-fila" }, h("button", { type: "button", class: "btn", onclick: async () => { const m = await elegirDocumento({ tipos: ["nota", "jugada"], excluir: { tipo: "jugada", id: String(e.j.id) } }); if (m) { const i = ta.selectionStart ?? ta.value.length; ta.setRangeText(m, i, ta.selectionEnd ?? i, "end"); ta.dispatchEvent(new Event("input")); ta.focus(); } } }, icono("enlace"), "Enlazar nota o táctica"),
       h("button", { type: "button", class: "btn fantasma", onclick: ver }, "Vista previa")) : null;
     cuerpo.append(...[EDITABLE ? ta : null, enlazar, prev].filter(Boolean));
     const pasoAct = P.pz?.datos.pasos[P.pz.paso];
@@ -259,7 +259,7 @@ async function pintarPanel() {
       cuerpo.prepend(h("div", { class: "campo" }, h("label", { text: `Texto de «${pasoAct.nombre}»` }), nota));
     }
     if (!EDITABLE) ver();
-    cuerpo.append(h("details", { class: "jg-texto" }, h("summary", { text: "Pasos en texto (lo que lee el asistente)" }), h("pre", { text: describir(e.datos) || "(la jugada aún no tiene pasos)" })));
+    cuerpo.append(h("details", { class: "jg-texto" }, h("summary", { text: "Pasos en texto (lo que lee el asistente)" }), h("pre", { text: describir(e.datos) || "(la táctica aún no tiene pasos)" })));
   } else if (P.tab === "rel") {
     cuerpo.append(h("div", { class: "jg-fila" }, EDITABLE ? h("button", { type: "button", class: "btn", onclick: vincular }, "Vincular a partido, jugador o equipo…") : null), h("div", { class: "nt-chips" }, chipsDe(ctxDe(e.j)).map((t) => h("i", { text: t }))));
     cuerpo.append(h("p", { class: "nt-vacio", text: "Cargando…" }));
@@ -273,7 +273,7 @@ async function pintarPanel() {
       const jug = (D?.jugadores || []).filter((j) => !e.j.equipo || (j.equipo_id || j.equipo) === e.j.equipo).sort((a, b) => a.jugador.localeCompare(b.jugador, "es"));
       cuerpo.append(h("div", { class: "campo" }, h("label", { text: `Ficha ${f.etiqueta} (${f.tipo === "of" ? "ataque" : "defensa"})` }),
         EDITABLE ? h("select", { onchange: (ev) => { const j = jug.find((x) => (x.jugador_id || x.jugador) === ev.target.value); P.pz.asignarJugador(f.id, j ? ev.target.value : "", j && datosJugador(j)); pintarPanel(); } },
-          [["", e.j.equipo ? "Sin jugador asignado" : "Vincula la jugada a un equipo para asignar jugadores"], ...jug.map((j) => [j.jugador_id || j.jugador, `${j.dorsal ? "#" + j.dorsal + " " : ""}${j.jugador}`])].map(([v, t]) => h("option", { value: v, selected: v === (f.jugador || "") || null }, t))) : h("p", { text: f.jugador_txt ? `#${numero(f)} ${f.jugador_txt}` : "Sin jugador asignado" })),
+          [["", e.j.equipo ? "Sin jugador asignado" : "Vincula la táctica a un equipo para asignar jugadores"], ...jug.map((j) => [j.jugador_id || j.jugador, `${j.dorsal ? "#" + j.dorsal + " " : ""}${j.jugador}`])].map(([v, t]) => h("option", { value: v, selected: v === (f.jugador || "") || null }, t))) : h("p", { text: f.jugador_txt ? `#${numero(f)} ${f.jugador_txt}` : "Sin jugador asignado" })),
         h("p", { class: "nt-vacio", text: "El jugador asignado aparece bajo la ficha y el asistente sabe quién ejecuta cada posición." }));
     } else {
       const t = s0.trazo;
@@ -284,7 +284,7 @@ async function pintarPanel() {
 }
 function vincular() {
   const e = entradaDe(P.sel); if (!e) return;
-  formulario({ titulo: "Vinculación de la jugada", inicial: ctxDe(e.j), textoBoton: "Guardar", onOk: async (m) => { const { titulo, ...ctx } = m; Object.assign(e.j, ctx); await guardar(e, true); pintarCabecera(); pintarLista(); pintarPanel(); } });
+  formulario({ titulo: "Vinculación de la táctica", inicial: ctxDe(e.j), textoBoton: "Guardar", onOk: async (m) => { const { titulo, ...ctx } = m; Object.assign(e.j, ctx); await guardar(e, true); pintarCabecera(); pintarLista(); pintarPanel(); } });
 }
 function pintarCabecera() {
   const e = entradaDe(P.sel); if (!e || !refs.vinculo) return;
@@ -295,40 +295,40 @@ function pintarMain() {
   const main = refs.main; const e = entradaDe(P.sel);
   if (P.pz) { P.pz.destruir(); P.pz = null; } if (P.ro) { P.ro.disconnect(); P.ro = null; }
   if (!e) {
-    main.replaceChildren(h("div", { class: "nt-cab" }, botonLado()), h("div", { class: "nt-inicio" }, vacioMsg("Playbook", EDITABLE ? "Diseña jugadas sobre una pista media o completa, por pasos y con reproducción animada. Vincúlalas a partidos, jugadores y equipos, enlázalas desde tus notas y marcas de vídeo, y el asistente las entenderá." : "Jugadas del Mac, para consultar y reproducir."),
-      EDITABLE ? h("button", { type: "button", class: "btn primario", onclick: nuevaJugada }, "Nueva jugada") : null,
-      EDITABLE && P.lista.length ? menu("Exportar", [{ texto: "Hoja de las jugadas de la lista…", accion: hojaVisibles }]) : null));
+    main.replaceChildren(h("div", { class: "nt-cab" }, botonLado()), h("div", { class: "nt-inicio" }, vacioMsg("Playbook", EDITABLE ? "Diseña tácticas sobre una pista media o completa, por pasos y con reproducción animada. Vincúlalas a partidos, jugadores y equipos, enlázalas desde tus notas y marcas de vídeo, y el asistente las entenderá." : "Tácticas del Mac, para consultar y reproducir."),
+      EDITABLE ? h("button", { type: "button", class: "btn primario", onclick: nuevaJugada }, "Nueva táctica") : null,
+      EDITABLE && P.lista.length ? menu("Exportar", [{ texto: "Hoja de las tácticas de la lista…", accion: hojaVisibles }]) : null));
     refs.pasos = refs.panel = refs.estado = refs.vinculo = null; return;
   }
   const j = e.j;
-  refs.titulo = h("input", { type: "text", class: "nt-titulo", "aria-label": "Título de la jugada", value: j.titulo, disabled: EDITABLE ? null : true, oninput: (ev) => { j.titulo = ev.target.value; programar(e); } });
+  refs.titulo = h("input", { type: "text", class: "nt-titulo", "aria-label": "Título de la táctica", value: j.titulo, disabled: EDITABLE ? null : true, oninput: (ev) => { j.titulo = ev.target.value; programar(e); } });
   refs.vinculo = h("span", { class: "nt-chips" }); refs.estado = h("span", { class: "nt-estado", role: "status" });
   const coleccion = h("input", { type: "text", class: "jg-col-in", list: "jg-colecciones", placeholder: "Colección", value: j.coleccion || "", title: "Colección (playbook) a la que pertenece", disabled: EDITABLE ? null : true, oninput: (ev) => { j.coleccion = ev.target.value.trim(); programar(e); } });
   const seccion = h("input", { type: "text", class: "jg-col-in", placeholder: "Sección", value: j.seccion || "", title: "Sección dentro de la colección", disabled: EDITABLE ? null : true, oninput: (ev) => { j.seccion = ev.target.value.trim(); programar(e); } });
   const lienzo = h("div", { class: "jg-lienzo" });
-  refs.pasos = h("div", { class: "jg-pasos" }); refs.panel = h("aside", { class: "jg-panel", "aria-label": "Panel de la jugada" });
-  refs.deshacer = h("button", { type: "button", class: "btn fantasma nt-b", title: "Deshacer (Cmd+Z)", "aria-label": "Deshacer", onclick: () => P.pz.deshacer() }, "↶ Deshacer");
-  refs.rehacer = h("button", { type: "button", class: "btn fantasma nt-b", title: "Rehacer (Cmd+Mayús+Z)", "aria-label": "Rehacer", onclick: () => P.pz.rehacer() }, "↷ Rehacer");
+  refs.pasos = h("div", { class: "jg-pasos" }); refs.panel = h("aside", { class: "jg-panel", "aria-label": "Panel de la táctica" });
+  refs.deshacer = h("button", { type: "button", class: "btn fantasma nt-b", title: "Deshacer (Cmd+Z)", "aria-label": "Deshacer", onclick: () => P.pz.deshacer() }, icono("deshacer"), "Deshacer");
+  refs.rehacer = h("button", { type: "button", class: "btn fantasma nt-b", title: "Rehacer (Cmd+Mayús+Z)", "aria-label": "Rehacer", onclick: () => P.pz.rehacer() }, icono("rehacer"), "Rehacer");
   const ficheroJson = h("input", { type: "file", accept: "application/json,.json", hidden: true, onchange: (ev) => { if (ev.target.files[0]) importarJson(ev.target.files[0]); ev.target.value = ""; } });
   const herr = EDITABLE ? crearPaleta((id) => { P.pz.herramienta(id); lienzo.dataset.h = id; }) : null;
   const barra = EDITABLE ? h("div", { class: "nt-barra2 jg-barra" },
     refs.deshacer, refs.rehacer, h("span", { class: "nt-sep" }),
     h("div", { class: "seg", role: "radiogroup", "aria-label": "Pista" }, [["media", "Media pista"], ["completa", "Pista completa"]].map(([v, t]) => h("button", { type: "button", role: "radio", "aria-checked": String(e.datos.pista === v), class: e.datos.pista === v ? "on" : "", onclick: () => { P.pz.cambiarPista(v); e.datos = P.pz.datos; pintarMain(); } }, t))),
-    h("button", { type: "button", class: "btn", title: "Refleja la jugada de izquierda a derecha", onclick: () => P.pz.espejo() }, "⇋ Voltear lados"),
+    h("button", { type: "button", class: "btn", title: "Refleja la táctica de izquierda a derecha", onclick: () => P.pz.espejo() }, icono("voltear"), "Voltear lados"),
     h("label", { class: "jg-chk", title: "Ajusta las fichas a una rejilla de 0,5 m" }, h("input", { type: "checkbox", checked: P.reja || null, onchange: (ev) => { P.reja = ev.target.checked; P.pz.reja(P.reja); } }), " Ajustar a rejilla"),
     h("span", { class: "nt-sep" }),
     menu("Exportar", [
       { texto: "Imagen PNG de este paso", accion: () => exportarPng(false) },
       { texto: "Imagen PNG de todos los pasos", accion: () => exportarPng(true) },
-      { texto: "Hoja de la jugada (PDF o imprimir)…", accion: () => hoja([{ ...j, datos: JSON.stringify(e.datos) }], j.titulo) },
-      { texto: "Hoja de las jugadas de la lista…", ayuda: "Todas las que muestra la biblioteca con la búsqueda y los filtros actuales", accion: hojaVisibles },
+      { texto: "Hoja de la táctica (PDF o imprimir)…", accion: () => hoja([{ ...j, datos: JSON.stringify(e.datos) }], j.titulo) },
+      { texto: "Hoja de las tácticas de la lista…", ayuda: "Todas las que muestra la biblioteca con la búsqueda y los filtros actuales", accion: hojaVisibles },
       null,
-      { texto: "Archivo de jugada (JSON)", accion: exportarJson },
-      { texto: "Importar jugada (JSON)…", accion: () => ficheroJson.click() },
+      { texto: "Archivo de táctica (JSON)", accion: exportarJson },
+      { texto: "Importar táctica (JSON)…", accion: () => ficheroJson.click() },
     ]), ficheroJson,
     h("button", { type: "button", class: "btn fantasma", onclick: duplicarJugada }, "Duplicar"), h("button", { type: "button", class: "btn fantasma", onclick: borrarJugada }, "Borrar"), refs.estado) : null;
   main.replaceChildren(...[
-    h("div", { class: "nt-cab" }, botonLado(), refs.titulo, EDITABLE ? h("button", { type: "button", class: "btn", onclick: vincular, title: "Vincular a temporada, equipo, jugador o partido" }, refs.vinculo, " ✎") : refs.vinculo, EDITABLE || j.coleccion ? coleccion : null, EDITABLE || j.seccion ? seccion : null,
+    h("div", { class: "nt-cab" }, botonLado(), refs.titulo, EDITABLE ? h("button", { type: "button", class: "btn", onclick: vincular, title: "Vincular a temporada, equipo, jugador o partido" }, refs.vinculo, icono("editar")) : refs.vinculo, EDITABLE || j.coleccion ? coleccion : null, EDITABLE || j.seccion ? seccion : null,
       h("datalist", { id: "jg-colecciones" }, unicos("coleccion").map((c) => h("option", { value: c })))),
     barra,
     h("div", { class: "jg-trabajo" + (herr ? "" : " visor") }, herr?.paleta, h("div", { class: "jg-centro" }, herr?.ayuda, lienzo, refs.pasos), refs.panel)].filter(Boolean));
@@ -346,10 +346,10 @@ function pintarMain() {
 
 function pintar() {
   const root = refs.root;
-  refs.lista = h("aside", { class: "nt-lado", "aria-label": "Biblioteca de jugadas" });
+  refs.lista = h("aside", { class: "nt-lado", "aria-label": "Biblioteca de tácticas" });
   refs.filtros = h("div", { class: "nt-filtros" }); refs.cuenta = h("small", { class: "nt-cuenta" }); refs.items = h("div", { class: "nt-items" });
-  const entrada = h("input", { type: "search", class: "nt-q", placeholder: "Buscar jugadas…", value: P.f.q, "aria-label": "Buscar jugadas", oninput: (ev) => { P.f.q = ev.target.value; pintarLista(); } });
-  refs.lista.append(h("div", { class: "nt-lado-cab" }, h("b", { text: "Playbook" }), EDITABLE ? h("button", { type: "button", class: "btn primario", onclick: nuevaJugada }, "+ Nueva jugada") : null),
+  const entrada = h("input", { type: "search", class: "nt-q", placeholder: "Buscar tácticas…", value: P.f.q, "aria-label": "Buscar tácticas", oninput: (ev) => { P.f.q = ev.target.value; pintarLista(); } });
+  refs.lista.append(h("div", { class: "nt-lado-cab" }, h("b", { text: "Playbook" }), EDITABLE ? h("button", { type: "button", class: "btn primario", onclick: nuevaJugada }, "+ Nueva táctica") : null),
     h("div", { class: "nt-buscar" }, entrada, h("div", { class: "nt-opc" }, refs.cuenta)), refs.filtros, refs.items);
   refs.main = h("section", { class: "nt-centro jg-centro-main" });
   root.replaceChildren(h("div", { class: "jg nt" + (P.lado ? "" : " sin-lado") }, refs.lista, refs.main));

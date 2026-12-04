@@ -5,7 +5,7 @@ import { cargarDocs, hashDeDoc } from "../relaciones.js";
 import { enEscritorio } from "../api.js";
 
 const fold = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const TIPO = { nota: "Nota", jugada: "Jugada", video: "Vídeo", marca: "Marca" };
+const TIPO = { nota: "Nota", jugada: "Táctica", video: "Vídeo", marca: "Marca" };
 
 async function catalogo() {
   const D = S.data, { db } = leerHash(), ir = (f) => hashDe({ view: "equipo", db, f: { gr: "", eq: "", ju: "", pa: "", ...f } });
@@ -23,7 +23,7 @@ export async function abrirBusqueda() {
   if (document.getElementById("paleta")) return;
   const items = await catalogo();
   let res = [], sel = 0;
-  const q = h("input", { type: "search", placeholder: "Buscar jugadores, equipos, partidos, notas, jugadas…", "aria-label": "Búsqueda global", autocomplete: "off" });
+  const q = h("input", { type: "search", placeholder: "Buscar jugadores, equipos, partidos, notas, tácticas…", "aria-label": "Búsqueda global", autocomplete: "off" });
   const ul = h("ul", { role: "listbox" });
   const dlg = h("dialog", { id: "paleta", class: "paleta" }, q, ul);
   const ir = (r) => { if (!r) return; dlg.close(); location.hash = r.href; };
