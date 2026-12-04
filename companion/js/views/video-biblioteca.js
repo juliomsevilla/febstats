@@ -5,7 +5,7 @@ import { fmt, videoEl, cargarEnlazables, pintarEnlaces } from "./video-comun.js"
 import { elegirDocumento } from "./relacionado.js";
 import { avisarMKV, necesitaConversion } from "./video-conv.js";
 import { payloadDe, textoPartido, etiquetaGrupo } from "./vinculo.js";
-import { elegirEquipos, equiposDe } from "./video-equipos.js";
+import { elegirEquipos, equiposDe, confirmarBorrado } from "./video-equipos.js";
 
 const B = { busqueda: "", vinculando: null };
 const plegar = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -131,11 +131,13 @@ async function panelPartido(caja, v, grupos, recargar) {
     const p = P?.partidos.find((x) => String(x.partido_id) === String(v.partido_id));
     const texto = p ? textoPartido(p) : "partido sin datos descargados";
     caja.replaceChildren(h("span", { class: "vid-ok", text: texto }), boton("Cambiar", cambiar, "fantasma"),
-      boton("Desvincular", async () => { await invoke("vincular_video", { id: v.id, grupoDb: null, partidoId: null }); await recargar(); }, "fantasma"));
+      boton("Desvincular", async () => { if (!(await confirmarBorrado(v))) return; await invoke("vincular_video", { id: v.id, grupoDb: null, partidoId: null }); await recargar(); }, "fantasma"));
     return;
   }
   const partidoSel = h("select", { class: "peq", disabled: true, onchange: async (e) => {
     if (!e.target.value) return;
+    const cambia = v.partido_id && String(v.partido_id) !== e.target.value;
+    if (cambia && !(await confirmarBorrado(v))) { e.target.value = ""; return; }
     await invoke("vincular_video", { id: v.id, grupoDb: grupoSel.value, partidoId: e.target.value });
     B.vinculando = null; await recargar();
   } }, h("option", { value: "", text: "Partido…" }));

@@ -12,7 +12,7 @@ import { partirNombre } from "../jugada-modelo.js";
 import { olvidarPayloads } from "./vinculo.js";
 import { conImagenes, nombreJugador, nombreEquipo, foto, refJugador, botonImagen } from "../imagenes.js";
 
-const J = { orden: { col: "puntos", dir: -1 }, ordenIdx: { col: "indice_final", dir: -1 }, ordenPJ: { col: "fecha", dir: 1 }, ordenProm: { col: "puntos_prom", dir: -1 }, ordenBox: { col: "puntos", dir: -1 }, ordenTiro: { col: "ppt", dir: -1 }, ordenUso: { col: "uso_pct", dir: -1 }, radarA: "", radarB: "", q: "", tab: "temporada" };
+const J = { orden: { col: "puntos", dir: -1 }, ordenIdx: { col: "indice_final", dir: -1 }, ordenPJ: { col: "fecha", dir: 1 }, ordenProm: { col: "puntos_prom", dir: -1 }, ordenBox: { col: "puntos", dir: -1 }, ordenTiro: { col: "ppt", dir: -1 }, ordenUso: { col: "uso_pct", dir: -1 }, radarA: "", radarB: "", q: "", tab: "temporada", zoom: { d: null, foco: null } };
 const T = (key, label, extra = {}) => ({ key, label, title: AYUDA[key], ...extra });
 const idx100 = (r) => (r.muestra_insuficiente || r.indice_final == null ? null : r.indice_final * 100);
 const celdaIdx = (r) => (idx100(r) == null ? h("span", { class: "pill", title: "Menos de 30 tiros de campo: fuera del ranking", text: "—" })
@@ -111,21 +111,23 @@ function panelDispersion(f, foco) {
   if (!todos.length) return vacioMsg("Aún no hay jugadores con muestra suficiente", "Hacen falta al menos 30 tiros de campo por jugador.");
   const pos = D.jugadores.reduce((a, j) => a + (j.pos_usadas || 0), 0), pts = D.jugadores.reduce((a, j) => a + (j.puntos || 0), 0), liga = pos ? pts / pos : null;
   const mins = todos.map((j) => j.minutos_total || 0), minMin = Math.min(...mins), maxMin = Math.max(...mins);
-  const radio = (m) => 3 + 11 * (maxMin === minMin ? 0.5 : (m - minMin) / (maxMin - minMin)); // del que menos al que más minutos juega: 3 a 14 px
+  const [rMin, rMax] = !conImagenes ? [3, 14] : todos.length > 60 ? [7, 15] : [10, 20]; // con muchas caras, más pequeñas para que no se tapen
+  const radio = (m) => rMin + (rMax - rMin) * (maxMin === minMin ? 0.5 : (m - minMin) / (maxMin - minMin)); // del que menos al que más minutos juega
   const puntos = todos.map((j) => {
     const key = jugadorKey(j.jugador, j.equipo), sel = key === f.ju;
     return {
-      x: j.uso_pct, y: j.pp_pos, r: radio(j.minutos_total || 0), color: ROL_COLOR[j.rol] || "var(--suave)", sel,
-      titulo: foco ? j.jugador : `${j.jugador} (${j.equipo})`, etiqueta: sel || (foco && todos.length <= 16) ? j.jugador : null,
+      x: j.uso_pct, y: j.pp_pos, r: radio(j.minutos_total || 0), color: ROL_COLOR[j.rol] || "var(--suave)", imagen: conImagenes ? refJugador(j.jugador, j.equipo, j.jugador_id) : null, sel,
+      titulo: foco ? j.jugador : `${j.jugador} (${j.equipo})`, corto: j.jugador, etiqueta: sel || (foco && todos.length <= 16) ? j.jugador : null,
       filas: [["Equipo", j.equipo], ["Uso", fpct(j.uso_pct)], ["Pts/posesión", f2(j.pp_pos)], ["Minutos", f0(j.minutos_total)], ["Rol", j.rol || "—"]],
       onclick: () => ir({ f: { ju: key } }),
     };
   });
+  if (J.zoom.foco !== foco) J.zoom = { d: null, foco }; // otro equipo, otro encuadre
   return h("div", null, h("h2", { text: "Uso vs eficiencia" }, h("span", { class: "sub", text: foco ? `${foco}; las líneas de referencia son las del grupo entero` : "todos los jugadores del grupo; clic en un punto para filtrarlo" })),
-    scatter({ puntos, ejeX: "Uso de posesión (%)", ejeY: "Puntos por posesión usada", refX: USO_REF, refY: liga,
+    scatter({ vista: J.zoom, puntos, ejeX: "Uso de posesión (%)", ejeY: "Puntos por posesión usada", refX: USO_REF, refY: liga,
       cuadrantes: [{ x: "der", y: "arr", texto: "Referente" }, { x: "der", y: "aba", texto: "Punto débil" }, { x: "izq", y: "arr", texto: "Infrautilizado" }, { x: "izq", y: "aba", texto: "Secundario" }] }),
-    h("div", { class: "leyenda-rol" }, ...Object.entries(ROL_COLOR).map(([k, c]) => h("span", null, h("i", { style: { background: c } }), k)), h("span", null, h("i", { style: { background: "var(--suave)" } }), "Secundario"),
-      h("span", { text: `Tamaño del punto = minutos jugados (de ${f0(minMin)} a ${f0(maxMin)})` })),
+    h("div", { class: "leyenda-rol" }, ...(conImagenes ? [] : [...Object.entries(ROL_COLOR), ["Secundario", "var(--suave)"]].map(([k, c]) => h("span", null, h("i", { style: { background: c } }), k))),
+      h("span", { text: `Tamaño ${conImagenes ? "de la cara" : "del punto"} = minutos jugados (de ${f0(minMin)} a ${f0(maxMin)})` })),
     h("p", { class: "nota-kpi", text: `Línea vertical: 20 % de uso (lo normal con 5 jugadores en pista). Línea horizontal: ${f2(liga)} puntos por posesión, la media del grupo. Solo jugadores con 30 o más tiros de campo.` }));
 }
 const USO_REF = 20;
@@ -235,7 +237,7 @@ function explicacion() {
       li("Pos", AYUDA.pos_usadas), li("Uso", AYUDA.uso_pct), li("Pts/pos", AYUDA.pp_pos), li("% T2 / T3 / TC eq.", "parte de los tiros de su equipo que lanza él (sin ajustar por minutos)."),
       li("Rol", "solo con 30 o más tiros de campo en la temporada."), li("Referente", "uso del 20 % o más y más puntos por posesión que la media del grupo."),
       li("Punto débil", "uso del 20 % o más pero por debajo de la media: gasta posesiones sin sacarles rendimiento."), li("Infrautilizado", "poco uso pero eficiente: candidato a tener más balón.")),
-    ...parte("Uso vs eficiencia", "Gráfico de los jugadores con 30 o más tiros de campo: uso en horizontal, puntos por posesión en vertical y tamaño según los minutos. Las líneas marcan el 20 % de uso y la media de puntos por posesión de todo el grupo, aunque filtres un equipo. Quien queda con poco uso y poca eficiencia aparece como «Secundario»."),
+    ...parte("Uso vs eficiencia", "Gráfico de los jugadores con 30 o más tiros de campo: uso en horizontal, puntos por posesión en vertical y tamaño según los minutos. Las líneas marcan el 20 % de uso y la media de puntos por posesión de todo el grupo, aunque filtres un equipo. Quien queda con poco uso y poca eficiencia aparece como «Secundario». En la aplicación cada jugador es su cara. Para ampliar: arrastra un recuadro, doble clic o los botones + y −; «Mover» desplaza la zona ampliada y «Ver todo» la quita."),
     ...parte("Radar", "Compara a un jugador con otro o con la media en puntos, rebotes, asistencias y robos por 40 minutos, TS%, uso y puntos por posesión. Cada eje va del valor más bajo (centro) al más alto (borde) entre los jugadores con 150 minutos o más (o con más de la mitad de los minutos habituales, si se ha jugado poco). Más uso no significa ser mejor: léelo junto a los puntos por posesión."),
     ...parte("Índice de Versatilidad (0-100)", "Combina tres bloques, cada uno comparado por percentil con el resto de jugadores del grupo (100 = el mejor, 50 = en la media):",
       li("Producción (40 %)", "la valoración de la FEB por 40 minutos (columna Producción/40), para no penalizar a quien juega menos."),

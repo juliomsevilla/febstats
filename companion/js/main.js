@@ -204,6 +204,7 @@ const aux = !!window.__ventanaAux;
 if (MODO === "nativo" && !aux && /Mac/.test(navigator.platform)) {
   document.documentElement.classList.add("mac-nativo");
   document.body.prepend(h("div", { class: "arrastre", "data-tauri-drag-region": "" }));
+  for (const id of ["nav", "top"]) $(id).setAttribute("data-tauri-drag-region", ""); // solo arrastran sus huecos, no sus controles
 }
 if (!aux) {
   // Esc cierra el inspector (salvo que se esté escribiendo fuera de él o haya un diálogo abierto)

@@ -9,6 +9,7 @@ import { elegirDocumento } from "./relacionado.js";
 import { abrirEnVentana, fmt, fmtJuego, NOMBRES_PERIODO, nombreCuarto, videoEl, cargarEnlazables, pintarEnlaces, activarAtajos } from "./video-comun.js";
 import { idTecla, saltoFlecha, controlJKL } from "./video-teclas.js";
 import { recortador } from "./video-recorte.js";
+import { equiposDe } from "./video-equipos.js";
 
 const EN_VENTANA = MODO === "nativo";
 const fmtArchivo = (t) => { t = Math.floor(t || 0); const hh = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return `${hh ? hh + "h" : ""}${String(m).padStart(2, "0")}m${String(s).padStart(2, "0")}s`; };
@@ -44,7 +45,8 @@ export async function vistaEditor(root, id) {
   const videos = await invoke("listar_videos");
   const video = videos.find((v) => String(v.id) === String(id));
   if (!video) { location.replace("#/video?biblioteca=1"); return; }
-  if (V.video?.id !== video.id) Object.assign(V, { video, sel: null, pendiente: null, ini: null, fin: null, vinculo: { j1: "", j2: "", e1: "", e2: "", jugada: null }, filtro: "" });
+  const clave = (v) => `${v?.id}|${v?.partido_id}|${v?.equipos}`; // otro partido u otros equipos: lo elegido antes ya no vale
+  if (clave(V.video) !== clave(video)) Object.assign(V, { video, sel: null, pendiente: null, ini: null, fin: null, vinculo: { j1: "", j2: "", e1: "", e2: "", jugada: null }, filtro: "" });
   V.video = video;
   [V.botones, V.eventos, V.cuartos, V.docs, V.tGuardado] = await Promise.all([invoke("listar_botones"), invoke("listar_eventos", { videoId: video.id }), invoke("listar_cuartos", { videoId: video.id }), cargarEnlazables(), invoke("leer_estado_video", { videoId: video.id }).catch(() => 0)]);
   await resolverPartido();
@@ -80,6 +82,7 @@ const claveJ = (j) => `${j.equipo}\x01${j.jugador}`;
 
 function pintar(root) {
   const cab = h("div", { class: "vid-cab" }, h("a", { class: "btn peq", href: "#/video?biblioteca=1" }, "← Vídeos"), h("b", { class: "vid-h", text: V.video.titulo }),
+    equiposDe(V.video).length ? h("span", { class: "vid-ayuda vid-estudiados", text: `Equipos estudiados: ${equiposDe(V.video).join(", ")}` }) : null,
     V.partido ? h("span", { class: "vid-ok", text: `${V.partido.equipo_local} – ${V.partido.equipo_visitante}` }) : null,
     V.partido ? h("button", { type: "button", class: "btn peq", onclick: dialogoPosiciones, title: "Base, escolta, alero, ala-pívot o pívot de cada jugador en este partido" }, "Posiciones") : null,
     h("a", { class: "btn peq", href: "#/video?lista=1" }, icono("play"), "Listas de reproducción"));

@@ -60,42 +60,47 @@ export async function vistaLista(root) {
   vid.addEventListener("ended", acabar);
   vid.addEventListener("error", () => { if (actual) ficha.replaceChildren(h("p", { class: "vid-falta", text: `No se puede reproducir «${actual.video}».` })); });
 
+  const ajustar = (m) => { vid.pause(); abrirEnVentana(`#/video?v=${m.video_id}&m=${m.id}&solo=1`, `Ajustar recorte · ${m.video}`); };
+
   const marcarActual = () => {
     ol.querySelectorAll("li").forEach((li) => li.classList.toggle("sel", li.dataset.id === String(actual?.id)));
     ol.querySelector("li.sel")?.scrollIntoView({ block: "nearest" });
     const m = actual && lista.find((x) => x.id === actual.id);
     ficha.replaceChildren(...(m ? [h("div", { class: "vlis-tit" }, h("span", { class: "vid-chip", style: `background:${m.color || "#888"}`, text: m.boton || "Sin etiqueta" }),
-      h("b", { text: [m.jugador, m.equipo].filter(Boolean).join(" · ") || m.video }), MODO === "nativo" ? h("button", { type: "button", class: "btn peq", title: "Abre el vídeo en otra ventana; al cerrarla se actualiza la lista", onclick: () => { vid.pause(); abrirEnVentana(`#/video?v=${m.video_id}&m=${m.id}&solo=1`, `Ajustar recorte · ${m.video}`); } }, icono("tijeras"), "Ajustar recorte") : null,
+      h("b", { text: [m.jugador, m.equipo].filter(Boolean).join(" · ") || m.video }), MODO === "nativo" ? h("button", { type: "button", class: "btn peq", title: "Abre el vídeo en otra ventana; al cerrarla se actualiza la lista", onclick: () => ajustar(m) }, icono("tijeras"), "Ajustar recorte") : null,
         h("a", { class: "btn peq fantasma", href: `#/video?v=${m.video_id}&t=${Math.floor(m.t_ini)}` }, "Abrir en el editor")),
       h("p", { class: "vid-ayuda", text: [m.video, `${fmt(m.t_ini)}–${fmt(m.t_fin)}`, fmtJuego(m.cuarto, m.reloj_s)].filter(Boolean).join(" · ") }),
       m.nota ? h("p", { class: "vlis-nota", text: m.nota }) : null].filter(Boolean) : []));
   };
 
-  // Partido de cada jugada (o su vídeo, si no está vinculado a ninguno) y los equipos que juegan en él.
+  // Partido de cada jugada (o su vídeo, si no está vinculado a ninguno), quién lo juega y de qué equipo es cada jugador.
   const fuenteDe = (m) => (m.partido_marca ? `p:${m.partido_marca}` : `v:${m.video_id}`);
+  const estudiados = (m) => equiposDe(porId.get(m.video_id));
   const fuentes = new Map();
   const cargarFuentes = async () => {
     fuentes.clear();
     for (const m of marcas) {
       const k = fuenteDe(m);
-      let f = fuentes.get(k);
-      if (!f) {
-        const P = m.partido_marca ? await payloadDe(m.grupo_db || porId.get(m.video_id)?.grupo_db) : null;
-        const p = P?.partidos.find((x) => String(x.partido_id) === String(m.partido_marca));
-        f = p ? { texto: `${fechaCorta(p.fecha)} · ${p.equipo_local} – ${p.equipo_visitante}`, orden: p.fecha || "", equipos: new Set([p.equipo_local, p.equipo_visitante]), fijo: true }
-          : { texto: m.video, orden: "", equipos: new Set(), fijo: false };
-        fuentes.set(k, f);
-      }
-      const v = porId.get(m.video_id);
-      if (k.startsWith("v:") || String(v?.partido_id) === String(m.partido_marca)) for (const e of equiposDe(v)) f.equipos.add(e);
-      if (!f.fijo) for (const e of [m.equipo, m.equipo2]) if (e) f.equipos.add(e);
+      if (fuentes.has(k)) continue;
+      const P = m.partido_marca ? await payloadDe(m.grupo_db || porId.get(m.video_id)?.grupo_db) : null;
+      const p = P?.partidos.find((x) => String(x.partido_id) === String(m.partido_marca));
+      const juegan = new Set(p ? [p.equipo_local, p.equipo_visitante] : []);
+      const equipoDe = new Map((p ? P.jugadores : []).filter((j) => juegan.has(j.equipo)).flatMap((j) => [[String(j.jugador_id), j.equipo], [j.jugador, j.equipo]]));
+      fuentes.set(k, p ? { texto: `${fechaCorta(p.fecha)} · ${p.equipo_local} – ${p.equipo_visitante}`, orden: p.fecha || "", juegan, equipoDe }
+        : { texto: m.video, orden: "", juegan, equipoDe });
     }
   };
-  /** Partidos (o vídeos sueltos) en los que está implicado alguno de los equipos elegidos. */
-  const delEquipo = () => [...fuentes].filter(([, f]) => !F.equipos.size || [...F.equipos].some((e) => f.equipos.has(e))).sort((a, b) => b[1].orden.localeCompare(a[1].orden) || a[1].texto.localeCompare(b[1].texto, "es"));
-  const enPartidos = () => { const si = new Set(delEquipo().map(([k]) => k).filter((k) => !F.partidos.size || F.partidos.has(k))); return marcas.filter((m) => si.has(fuenteDe(m))); };
-  // jugador y posición van con el jugador (por su id de la FEB), no con el equipo: así valen aunque haya cambiado de club
-  const jugadoresDe = (m) => [[m.jugador, m.jugador_id, m.posicion], [m.jugador2, m.jugador2_id, m.posicion2]].filter((j) => j[0]).map(([nombre, id, posicion]) => ({ clave: String(id || nombre), nombre, posicion }));
+  /** Jugadas de los vídeos que estudian alguno de los equipos elegidos. */
+  const delEquipo = () => marcas.filter((m) => !F.equipos.size || estudiados(m).some((e) => F.equipos.has(e)));
+  /** Partidos (o vídeos sueltos) que se pueden elegir: con equipo marcado, los que ese equipo juega. */
+  const partidosPosibles = () => [...new Set(delEquipo().map(fuenteDe))].map((k) => [k, fuentes.get(k)])
+    .filter(([, f]) => !F.equipos.size || !f.juegan.size || [...F.equipos].some((e) => f.juegan.has(e)))
+    .sort((a, b) => b[1].orden.localeCompare(a[1].orden) || a[1].texto.localeCompare(b[1].texto, "es"));
+  const enPartidos = () => delEquipo().filter((m) => !F.partidos.size || F.partidos.has(fuenteDe(m)));
+  // jugador y posición se identifican por el id de la FEB; con equipo marcado solo cuentan los jugadores de ese equipo
+  const jugadoresDe = (m) => [[m.jugador, m.jugador_id, m.posicion], [m.jugador2, m.jugador2_id, m.posicion2]].filter((j) => j[0])
+    .map(([nombre, id, posicion]) => ({ clave: String(id || nombre), nombre, posicion, equipo: fuentes.get(fuenteDe(m))?.equipoDe.get(String(id || nombre)) }))
+    .filter((j) => !F.equipos.size || F.equipos.has(j.equipo));
   const porJugador = (m) => (!F.jugadores.size && !F.posiciones.size)
     || jugadoresDe(m).some((j) => (!F.jugadores.size || F.jugadores.has(j.clave)) && (!F.posiciones.size || F.posiciones.has(j.posicion)));
 
@@ -123,7 +128,8 @@ export async function vistaLista(root) {
       h("button", { type: "button", disabled: !disponible(m) || null, title: disponible(m) ? "" : "Archivo de vídeo no encontrado", onclick: () => { terminada = null; reproducir(m); } },
         h("span", { class: "vlis-punto", style: `background:${m.color || "#888"}` }),
         h("span", { class: "vlis-txt" }, h("b", { text: [m.boton || "Sin etiqueta", m.jugador].filter(Boolean).join(" · ") }), h("small", { text: `${m.video} · ${fmt(m.t_ini)}${m.nota ? " · " + m.nota : ""}` })),
-        h("i", { text: `${Math.round(m.t_fin - m.t_ini)} s` })))) : [h("li", { class: "vid-vacio", text: "Ningún recorte con estos filtros." })]));
+        h("i", { text: `${Math.round(m.t_fin - m.t_ini)} s` })),
+      MODO === "nativo" && disponible(m) ? h("button", { type: "button", class: "vlis-ajustar", title: "Ajustar recorte en una ventana aparte", "aria-label": "Ajustar recorte", onclick: () => ajustar(m) }, icono("tijeras")) : null)) : [h("li", { class: "vid-vacio", text: "Ningún recorte con estos filtros." })]));
     marcarActual();
   };
 
@@ -144,15 +150,16 @@ export async function vistaLista(root) {
   const soloExistentes = (clave, opciones) => { const hay = new Set(opciones.map(([v]) => v)); for (const v of F[clave]) if (!hay.has(v)) F[clave].delete(v); return opciones; };
   const porTexto = (a, b) => a[1].localeCompare(b[1], "es");
 
-  /** Equipos → partidos → etiquetas y jugadas de esos partidos; jugadores y posiciones se ofrecen todos. */
+  /** Equipos estudiados → sus partidos → los jugadores, posiciones y tácticas que quedan. */
   const pintarFiltros = () => {
     const scroll = campos.querySelector("details[open] .vlis-menu")?.scrollTop || 0;
-    const equipos = soloExistentes("equipos", [...new Set([...fuentes.values()].flatMap((f) => [...f.equipos]))].map((x) => [x, x]).sort(porTexto));
-    const partidos = soloExistentes("partidos", delEquipo().map(([k, f]) => [k, `${f.texto} (${marcas.filter((m) => fuenteDe(m) === k).length})`]));
+    const equipos = soloExistentes("equipos", [...new Set(marcas.flatMap(estudiados))].map((x) => [x, x]).sort(porTexto));
+    const conEquipo = delEquipo();
+    const partidos = soloExistentes("partidos", partidosPosibles().map(([k, f]) => [k, `${f.texto} (${conEquipo.filter((m) => fuenteDe(m) === k).length})`]));
     const base = enPartidos();
-    const todos = marcas.flatMap(jugadoresDe);
-    const jugadores = soloExistentes("jugadores", [...new Map(todos.map((j) => [j.clave, j.nombre]))].sort(porTexto));
-    const posiciones = soloExistentes("posiciones", Object.entries(POS).filter(([k]) => todos.some((j) => j.posicion === k)));
+    const hay = base.flatMap(jugadoresDe);
+    const jugadores = soloExistentes("jugadores", [...new Map(hay.map((j) => [j.clave, j.nombre]))].sort(porTexto));
+    const posiciones = soloExistentes("posiciones", Object.entries(POS).filter(([k]) => hay.some((j) => j.posicion === k)));
     const planes = soloExistentes("jugadas", [...new Set(base.flatMap(sistemasDe))].filter((id) => jugadas.has(id)).map((id) => [id, jugadas.get(id)]).sort(porTexto));
     campos.replaceChildren(...[desplegable("equipos", "1 · Equipos", equipos), desplegable("partidos", "2 · Partidos", partidos), desplegable("jugadores", "3 · Jugadores", jugadores),
       desplegable("posiciones", "Posiciones", posiciones), desplegable("jugadas", "Tácticas del Playbook", planes), buscar,

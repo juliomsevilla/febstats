@@ -909,7 +909,8 @@ html.mac-nativo .side { background: transparent; border-right-color: var(--borde
 html.mac-nativo .col, html.mac-nativo .inspector { background: var(--bg); }
 html.mac-nativo .inspector { backdrop-filter: none; }
 html.mac-nativo .top { padding-top: 14px; }
-.arrastre { position: fixed; top: 0; left: 0; right: 0; height: 28px; z-index: 40; }
+/* solo el margen superior: más alta se comería los clics de cada pantalla. La ventana se mueve además desde los huecos de la barra lateral y de filtros */
+.arrastre { position: fixed; top: 0; left: 0; right: 0; height: 9px; z-index: 40; }
 html.mac-nativo .marca { padding: 0 10px var(--e3); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
@@ -987,3 +988,17 @@ dialog .rel { min-width: min(380px, 80vw); }
 .cb-lado { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; background: none; padding: 5px 6px; border-radius: var(--r-s); color: var(--texto); min-width: 0; }
 .cb-lado:hover { background: var(--panel-2); } .cb-lado span { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .cb-cuerpo { flex-direction: column; } .cb-ficha { width: auto; max-height: 38%; } }
+.cb-nada { color: var(--suave); }
+
+.vid-estudiados { min-width: 0; overflow-wrap: anywhere; margin: 0; }
+.sc-zoom { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin-bottom: 4px; }
+.sc-zoom .vid-ayuda { margin: 0 auto 0 0; min-width: 0; }
+.scatter .sc-marco { fill: var(--acento-soft); fill-opacity: .5; stroke: var(--acento-texto); stroke-dasharray: 4 3; pointer-events: none; }
+svg.scatter:not(.disp-eq) { cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.vlis-items li { display: flex; align-items: center; }
+.vlis-items li > button:first-child { flex: 1; min-width: 0; }
+.vlis-items button.vlis-ajustar { width: auto; flex: none; padding: 7px 6px; }
+.sc-zoom .btn[aria-pressed="true"] { background: var(--acento-soft); border-color: var(--acento-texto); }
+svg.scatter.sc-mano, svg.scatter.sc-mano g { cursor: grab !important; touch-action: none; }
+svg.scatter.sc-moviendo, svg.scatter.sc-moviendo g { cursor: grabbing !important; }
+.vexp-mini-caja { display: grid; gap: 4px; justify-items: center; }

@@ -1,7 +1,7 @@
 // Exportar a un solo MP4 los recortes que se vean en la lista de reproducción, con portada opcional antes de cada uno.
 import { h, dialogo, icono } from "../util.js";
-import { invoke, escuchar } from "../api.js";
-import { fmt, videoEl, sistemasDe } from "./video-comun.js";
+import { invoke, escuchar, MODO } from "../api.js";
+import { fmt, videoEl, sistemasDe, abrirEnVentana } from "./video-comun.js";
 import { asegurarConversor } from "./video-conv.js";
 import { cargarPortadas, guardarPortada, portadaNueva, editarPortada, datosDe, dibujarRecorte, dibujarGeneral, imagenSubtitulo, olvidarPayloads } from "./video-portada.js";
 
@@ -72,7 +72,8 @@ export async function dialogoExportar(lista, videos, docs, alCerrar) {
       } }, descripcionDe(f.m.nota));
       return h("tr", null,
         h("td", null, casilla(f.sel, "Incluir", (v) => { f.sel = v; pintar(); })),
-        h("td", null, img),
+        h("td", null, h("div", { class: "vexp-mini-caja" }, img,
+          MODO === "nativo" ? h("button", { type: "button", class: "btn peq", title: "Ajustar recorte en una ventana aparte", onclick: () => abrirEnVentana(`#/video?v=${f.m.video_id}&m=${f.m.id}&solo=1`, `Ajustar recorte · ${f.m.video}`) }, icono("tijeras"), "Ajustar") : null)),
         h("td", null, h("input", { type: "text", value: f.nombre, "aria-label": "Nombre del recorte", onchange: (ev) => { f.nombre = ev.target.value; } }),
           h("small", { class: "vexp-video", title: f.m.video, text: f.m.video })),
         h("td", { class: "vexp-desc" }, desc),
@@ -119,6 +120,13 @@ export async function dialogoExportar(lista, videos, docs, alCerrar) {
     resumen, barra, estado, h("div", { class: "nt-acciones" }, cancelar, boton));
   const d = dialogo("Exportar recortes", cuerpo);
   d.classList.add("dlg-ancho");
-  d.addEventListener("close", () => { if (trabajando) invoke("cancelar_conversion"); d.classList.remove("dlg-ancho"); alCerrar?.(); }, { once: true });
+  // al cerrar la ventana de ajuste se releen los tiempos: la miniatura, la duración y lo que se exporte son los nuevos
+  const dejarAjuste = MODO === "nativo" ? await escuchar("ventana-cerrada", async ({ payload }) => {
+    if (!String(payload).startsWith("#/video")) return;
+    const nuevas = new Map((await invoke("listar_marcas")).map((m) => [m.id, m]));
+    for (const f of filas) { const n = nuevas.get(f.m.id); if (n) Object.assign(f.m, { t_ini: n.t_ini, t_fin: n.t_fin }); }
+    pintar();
+  }) : null;
+  d.addEventListener("close", () => { dejarAjuste?.(); if (trabajando) invoke("cancelar_conversion"); d.classList.remove("dlg-ancho"); alCerrar?.(); }, { once: true });
   pintar();
 }
