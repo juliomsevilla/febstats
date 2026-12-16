@@ -7,7 +7,7 @@ import { radar } from "../charts/radar.js";
 import { botonCSV, csvDatos, pngSvg, nombreArchivo } from "../export.js";
 import { icono } from "../util.js";
 import { metricasEquipos, metrica, METRICAS, GRUPOS_METRICAS } from "../metricas.js";
-import { conImagenes, nombreEquipo, foto, refEquipo, botonImagen } from "../imagenes.js";
+import { conImagenes, nombreEquipo, foto, refEquipo, refCamiseta, botonImagen } from "../imagenes.js";
 import { dispersionEquipos } from "../charts/equipos.js";
 import { panelComparar } from "./comparar.js";
 
@@ -36,7 +36,7 @@ export function vistaEquipo(root, f) {
   const foco = equipoEnFoco(f), D = S.data;
   const rerender = () => vistaEquipo(root, f);
   root.replaceChildren(h("div", { class: "titulo" }, h("h1", null, foco && conImagenes ? foto(refEquipo(foco), "escudo grande") : null, foco || "Visión general del grupo"),
-    h("p", { text: foco ? "Resultados, progresión y rendimiento de la temporada" : "Clasificación y datos globales. Selecciona un equipo para ver su detalle." }), foco ? botonImagen(refEquipo(foco), "Cambiar escudo", rerender) : null));
+    h("p", { text: foco ? "Resultados, progresión y rendimiento de la temporada" : "Clasificación y datos globales. Selecciona un equipo para ver su detalle." }), foco ? botonImagen(refEquipo(foco), "Cambiar escudo", rerender) : null, foco ? botonImagen(refCamiseta(foco), "Añadir camiseta", rerender, "Quitar camiseta") : null));
   if (!D.partidos.length) { root.append(vacioMsg("Aún no hay partidos", "Extrae la temporada para ver datos aquí.")); return; }
 
   let kpis;

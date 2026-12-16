@@ -9,9 +9,10 @@ import { payloadDe } from "./video-portada.js";
 import { abrirEnVentana } from "./video-comun.js";
 import { fechaCorta } from "../util.js";
 import { equiposDe } from "./video-equipos.js";
+import { RESULTADOS, claveResultado } from "./video-marcado.js";
 
 // En cada desplegable se pueden marcar varias opciones; sin ninguna marcada, valen todas.
-const F = { etiquetas: new Set(), equipos: new Set(), partidos: new Set(), jugadores: new Set(), posiciones: new Set(), jugadas: new Set(), texto: "", seguido: true, repetir: false };
+const F = { etiquetas: new Set(), equipos: new Set(), partidos: new Set(), jugadores: new Set(), posiciones: new Set(), jugadas: new Set(), resultados: new Set(), texto: "", seguido: true, repetir: false };
 let abierto = "";
 const plegar = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -22,7 +23,7 @@ export async function vistaLista(root) {
   const POS = { base: "Base", escolta: "Escolta", alero: "Alero", "ala-pivot": "Ala-pívot", pivot: "Pívot" };
   const porId = new Map(videos.map((v) => [v.id, v]));
   const disponible = (m) => porId.get(m.video_id)?.existe !== false;
-  const cab = h("div", { class: "vid-cab" }, h("a", { class: "btn peq", href: "#/video?biblioteca=1" }, "← Vídeos"), h("b", { class: "vid-h", text: "Listas de reproducción" }));
+  const cab = h("div", { class: "vid-cab" }, h("a", { class: "btn peq", href: "#/video?biblioteca=1" }, "← Vídeos"), h("b", { class: "vid-h", text: "Crear lista de reproducción" }));
   if (window.__quitarAtajos) window.__quitarAtajos();
   if (!marcas.length) { root.replaceChildren(cab, vacioMsg("Aún no hay recortes", "Abre un vídeo y guarda jugadas: aparecerán aquí para verlas todas seguidas.")); return; }
 
@@ -119,7 +120,7 @@ export async function vistaLista(root) {
 
   const filtrar = () => {
     const t = plegar(F.texto);
-    const previas = enPartidos().filter((m) => porJugador(m) && (!F.jugadas.size || sistemasDe(m).some((id) => F.jugadas.has(id))) && (!t || plegar(`${m.nota} ${m.video} ${m.boton || ""}`).includes(t)));
+    const previas = enPartidos().filter((m) => porJugador(m) && (!F.jugadas.size || sistemasDe(m).some((id) => F.jugadas.has(id))) && (!F.resultados.size || F.resultados.has(claveResultado(m))) && (!t || plegar(`${m.nota} ${m.video} ${m.boton || ""}`).includes(t)));
     pintarChips(previas);
     lista = previas.filter((m) => !F.etiquetas.size || F.etiquetas.has(m.boton_id ?? 0));
     const total = lista.reduce((s, m) => s + (m.t_fin - m.t_ini), 0);
@@ -127,7 +128,7 @@ export async function vistaLista(root) {
     ol.replaceChildren(...(lista.length ? lista.map((m) => h("li", { "data-id": m.id, class: disponible(m) ? "" : "falta" },
       h("button", { type: "button", disabled: !disponible(m) || null, title: disponible(m) ? "" : "Archivo de vídeo no encontrado", onclick: () => { terminada = null; reproducir(m); } },
         h("span", { class: "vlis-punto", style: `background:${m.color || "#888"}` }),
-        h("span", { class: "vlis-txt" }, h("b", { text: [m.boton || "Sin etiqueta", m.jugador].filter(Boolean).join(" · ") }), h("small", { text: `${m.video} · ${fmt(m.t_ini)}${m.nota ? " · " + m.nota : ""}` })),
+        h("span", { class: "vlis-txt" }, h("b", null, m.resultado ? h("span", { class: m.resultado > 0 ? "vlis-res si" : "vlis-res no", role: "img", "aria-label": m.resultado > 0 ? "Positiva" : "Negativa" }, icono(m.resultado > 0 ? "bien" : "cerrar")) : null, [m.boton || "Sin etiqueta", m.jugador].filter(Boolean).join(" · ")), m.resultado ? h("span", { class: m.resultado > 0 ? "vlis-res si" : "vlis-res no", role: "img", "aria-label": m.resultado > 0 ? "Positiva" : "Negativa" }, icono(m.resultado > 0 ? "bien" : "cerrar")) : null, h("small", { text: `${m.video} · ${fmt(m.t_ini)}${m.nota ? " · " + m.nota : ""}` })),
         h("i", { text: `${Math.round(m.t_fin - m.t_ini)} s` })),
       MODO === "nativo" && disponible(m) ? h("button", { type: "button", class: "vlis-ajustar", title: "Ajustar recorte en una ventana aparte", "aria-label": "Ajustar recorte", onclick: () => ajustar(m) }, icono("tijeras")) : null)) : [h("li", { class: "vid-vacio", text: "Ningún recorte con estos filtros." })]));
     marcarActual();
@@ -162,8 +163,8 @@ export async function vistaLista(root) {
     const posiciones = soloExistentes("posiciones", Object.entries(POS).filter(([k]) => hay.some((j) => j.posicion === k)));
     const planes = soloExistentes("jugadas", [...new Set(base.flatMap(sistemasDe))].filter((id) => jugadas.has(id)).map((id) => [id, jugadas.get(id)]).sort(porTexto));
     campos.replaceChildren(...[desplegable("equipos", "1 · Equipos", equipos), desplegable("partidos", "2 · Partidos", partidos), desplegable("jugadores", "3 · Jugadores", jugadores),
-      desplegable("posiciones", "Posiciones", posiciones), desplegable("jugadas", "Tácticas del Playbook", planes), buscar,
-      MODO === "nativo" ? h("button", { type: "button", class: "btn peq", title: "Une en un MP4 los recortes que se ven ahora", onclick: () => dialogoExportar(lista, videos, docs, filtrar) }, icono("descargar"), "Exportar MP4…") : null].filter(Boolean));
+      desplegable("posiciones", "Posiciones", posiciones), desplegable("jugadas", "Tácticas del Playbook", planes), desplegable("resultados", "Resultado", soloExistentes("resultados", RESULTADOS.filter(([k]) => base.some((m) => claveResultado(m) === k)))), buscar,
+      MODO === "nativo" ? h("button", { type: "button", class: "btn peq", title: "Une en un MP4 los recortes que se ven ahora", onclick: () => dialogoExportar({ marcas: lista, todas: marcas, videos, docs, alCerrar: filtrar }) }, icono("descargar"), "Exportar MP4…") : null].filter(Boolean));
     const menu = campos.querySelector("details[open] .vlis-menu");
     if (menu) { menu.scrollTop = scroll; const sobra = menu.getBoundingClientRect().right - (document.documentElement.clientWidth - 8); if (sobra > 0) menu.style.left = `${-sobra}px`; }
     filtrar();

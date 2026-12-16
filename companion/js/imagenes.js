@@ -15,6 +15,7 @@ export function cargarImagenes() {
 }
 const filaEquipo = (equipo) => (S.completo?.clasificacion || []).find((c) => c.equipo === equipo);
 export const refEquipo = (equipo, id, logo) => { const c = filaEquipo(equipo); return { clave: `e:${id || c?.equipo_id || equipo}`, url: logo || c?.logo || null, texto: equipo }; };
+export const refCamiseta = (equipo, id) => { const c = filaEquipo(equipo); return { clave: `c:${id || c?.equipo_id || equipo}`, url: null, texto: equipo }; };
 export function refJugador(jugador, equipo, id) {
   const jid = id || S.completo?.jugadores.find((j) => j.jugador === jugador && j.equipo === equipo)?.jugador_id;
   return { clave: `j:${jid || `${jugador}|${equipo}`}`, url: /^\d+$/.test(jid || "") ? `https://imagenes.feb.es/foto.aspx?c=${jid}` : null, texto: jugador };
@@ -48,12 +49,12 @@ function reducir(fichero) {
   });
 }
 /** Botón para añadir o quitar la imagen propia de un equipo o jugador (solo en la app del Mac o en acceso remoto). */
-export function botonImagen(ref, etiqueta, alCambiar) {
+export function botonImagen(ref, etiqueta, alCambiar, etiquetaQuitar = "Quitar imagen") {
   if (!puedeEditarImagenes) return null;
   const guardar = async (datos) => { await invoke("guardar_foto", { clave: ref.clave, datos }); if (datos) manual.set(ref.clave, datos); else manual.delete(ref.clave); alCambiar?.(); };
   const fallo = (e) => dialogo("No se pudo guardar la imagen", h("p", { text: String(e?.message || e) }));
   const fichero = h("input", { type: "file", accept: "image/*", hidden: true, onchange: async (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) try { await guardar(await reducir(f)); } catch (e) { fallo(e); } } });
-  const quitar = h("button", { type: "button", class: "btn fantasma", title: "Quitar la imagen que añadiste", onclick: () => guardar(null).catch(fallo) }, "Quitar imagen");
+  const quitar = h("button", { type: "button", class: "btn fantasma", title: "Quitar la imagen que añadiste", onclick: () => guardar(null).catch(fallo) }, etiquetaQuitar);
   const caja = h("span", { class: "foto-edit" }, h("button", { type: "button", class: "btn fantasma", onclick: () => fichero.click() }, etiqueta), fichero);
   cargarImagenes().then(() => { if (manual.has(ref.clave)) caja.append(quitar); });
   return caja;

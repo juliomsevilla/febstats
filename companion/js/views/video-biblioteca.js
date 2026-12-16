@@ -1,6 +1,6 @@
 // Portada de «Vídeo»: los vídeos trabajados, con vista previa, descripción, enlaces (partido FEB, notas y jugadas) y borrado.
 import { h, vacioMsg, dialogo, fechaCorta, icono } from "../util.js";
-import { invoke, elegirVideo } from "../api.js";
+import { invoke, elegirVideo, MODO } from "../api.js";
 import { fmt, videoEl, cargarEnlazables, pintarEnlaces } from "./video-comun.js";
 import { elegirDocumento } from "./relacionado.js";
 import { avisarMKV, necesitaConversion } from "./video-conv.js";
@@ -86,7 +86,7 @@ export async function vistaBiblioteca(root) {
   if (window.__quitarAtajos) window.__quitarAtajos();
   root.replaceChildren(
     h("div", { class: "vid-cab" }, h("b", { class: "vid-h", text: "Vídeos" }), h("button", { type: "button", class: "btn primario peq", onclick: anadir }, "+ Añadir vídeo"),
-      h("a", { class: "btn peq", href: "#/video?lista=1" }, icono("play"), "Listas de reproducción"), videos.length > 3 ? buscar : null),
+      h("a", { class: "btn peq", href: "#/video?lista=1" }, icono("play"), "Crear lista de reproducción"), MODO === "nativo" ? h("a", { class: "btn peq", href: "#/video?listas=1" }, icono("lista"), "Consultar listas de reproducción") : null, videos.length > 3 ? buscar : null),
     videos.length ? rejilla : vacioMsg("Sin vídeos", "Pulsa «+ Añadir vídeo» y elige un archivo de vídeo (mp4, m4v, mov, webm o mkv)."));
   if (videos.length) pintar();
   generarMiniaturas(videos, rejilla);

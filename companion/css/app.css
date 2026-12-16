@@ -311,14 +311,15 @@ body:has(dialog[open]) { overflow: hidden; }
 .vid-ok { color: var(--acento-texto); font-weight: 600; font-size: 13px; }
 .vid-activo { display: grid; gap: 4px; margin-bottom: 10px; font-size: 12px; color: var(--suave); }
 .vid-jug { max-width: 100%; }
-.vid-edit-fila { display: grid; grid-template-columns: 1.6fr 56px 90px 1fr 72px 72px 36px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.vid-edit-fila { display: grid; grid-template-columns: 1.6fr 56px 90px 1fr 72px 72px 92px 64px 36px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .vid-edit-fila input { min-width: 0; font: inherit; padding: 4px 6px; border: 1px solid var(--borde); border-radius: 6px; background: var(--bg); color: var(--texto); }
+.vid-edit-fila input.vid-pide { justify-self: center; width: 18px; height: 18px; }
 .vid-edit-fila input[type=color] { padding: 0; height: 30px; }
 .vid-edit-cab { font-size: 12px; color: var(--suave); font-weight: 600; }
 @media (max-width: 720px) { /* pantalla estrecha (móvil o iPad en vertical): cada botón en una tarjeta con varias filas, sin cabecera */
   .vid-edit-cab { display: none; }
   .vid-edit-fila { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); padding: 8px; border: 1px solid var(--borde); border-radius: 10px; margin-bottom: 8px; }
-  .vid-edit-fila > :nth-child(1) { grid-column: 1 / 3; } .vid-edit-fila > :nth-child(4) { grid-column: 1 / 4; } .vid-edit-fila > :nth-child(7) { justify-self: end; }
+  .vid-edit-fila > :nth-child(1) { grid-column: 1 / 3; } .vid-edit-fila > :nth-child(4) { grid-column: 1 / 4; } .vid-edit-fila > :nth-child(9) { justify-self: end; }
 }
 .vid-atajo { text-align: center; cursor: pointer; }
 /* menú lateral plegable */
@@ -1002,3 +1003,95 @@ svg.scatter:not(.disp-eq) { cursor: crosshair; user-select: none; -webkit-user-s
 svg.scatter.sc-mano, svg.scatter.sc-mano g { cursor: grab !important; touch-action: none; }
 svg.scatter.sc-moviendo, svg.scatter.sc-moviendo g { cursor: grabbing !important; }
 .vexp-mini-caja { display: grid; gap: 4px; justify-items: center; }
+
+/* ---- Vídeo: acierto/fallo y jugador al marcar ---- */
+.vres { display: grid; gap: 12px; min-width: min(420px, 80vw); }
+.vres-bot { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.vres-bot .btn { min-height: 96px; font-size: 20px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #fff; border: 0; }
+.vres-bot .btn .ico { width: 30px; height: 30px; stroke-width: 3; }
+.vres-si { background: #15803d; } .vres-no { background: #b91c1c; }
+.vres-bot kbd { font-size: 12px; opacity: .8; }
+.vjug { display: grid; gap: 14px; }
+.vjug-equipo > b { display: block; margin-bottom: 6px; overflow-wrap: anywhere; }
+.vjug-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.vjug-camiseta { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 4px 2px; border: 1px solid transparent; border-radius: var(--r-s, 8px); background: none; color: var(--texto); cursor: pointer; font: inherit; }
+.vjug-camiseta:hover, .vjug-camiseta:focus-visible { border-color: var(--acento); background: var(--acento-soft); }
+.vjug-svg { width: 56px; height: 56px; }
+.vjug-ape { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.vdlg-saltar { justify-self: end; }
+.vlis-res { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; color: #fff; align-items: center; justify-content: center; flex: none; }
+.vlis-res .ico { width: 11px; height: 11px; stroke-width: 3; }
+.vlis-res.si { background: #15803d; } .vlis-res.no { background: #b91c1c; }
+.vid-tabla select.vid-res { min-width: 96px; }
+
+/* ---- Exportar: tabla compacta, asa y añadir jugadas ---- */
+.vexp-tabla tbody tr { height: 44px; }
+.vexp-tabla .vexp-desc textarea { height: 30px; min-height: 30px; resize: none; overflow: hidden; transition: height .12s; }
+.vexp-tabla .vexp-desc textarea:focus { height: 84px; resize: vertical; overflow: auto; position: relative; z-index: 2; }
+.vexp-asa { cursor: grab; touch-action: none; } .vexp-asa.arrastrando { cursor: grabbing; }
+.vexp-origen { opacity: .45; }
+.vexp-destino td { box-shadow: inset 0 3px 0 var(--acento); }
+.vexp-destino-fin td { box-shadow: inset 0 -3px 0 var(--acento); }
+.vexp-tabla tr.falta { opacity: .5; }
+.vexp-nom input { min-width: 120px; }
+.vexp-tabla td:has(.vexp-mini-caja) { width: 110px; }
+.dlg-anadir { width: min(760px, calc(100vw - 24px)); max-height: 86vh; border: 1px solid var(--borde); padding: 14px; background: var(--panel); color: var(--texto); }
+.vanad { display: grid; gap: 8px; min-width: 0; }
+.vanad-filtros { display: flex; flex-wrap: wrap; gap: 6px; } .vanad-filtros input { flex: 1; min-width: 160px; }
+.vanad-lista { max-height: 50vh; overflow: auto; border: 1px solid var(--borde); border-radius: 8px; }
+.vanad-fila { display: flex; align-items: center; gap: 8px; padding: 6px 8px; cursor: pointer; } .vanad-fila + .vanad-fila { border-top: 1px solid var(--borde); }
+.vanad-txt { flex: 1; min-width: 0; display: grid; } .vanad-txt b, .vanad-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vanad-fila i { color: var(--suave); font-size: 12px; font-style: normal; }
+
+/* ---- Previsualización del montaje ---- */
+.dlg-previa { width: min(1000px, calc(100vw - 24px)); border: 1px solid var(--borde); padding: 14px; background: var(--panel); color: var(--texto); }
+.vprev { display: grid; gap: 8px; min-width: 0; }
+.vprev-caja { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: var(--r); overflow: hidden; }
+.vprev-caja video, .vprev-caja .vprev-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.vprev-img.portada { background: #fff; } .vprev-img.sub { pointer-events: none; }
+.vprev-mandos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vprev-t { font-variant-numeric: tabular-nums; }
+.vexp-nombre { display: grid; gap: 3px; font-size: 12px; color: var(--suave); } .vexp-nombre input { font: inherit; color: var(--texto); }
+
+/* ---- Listas guardadas ---- */
+.vlst { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; margin-top: 10px; }
+.vlst-card { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 12px; }
+.vlst-card .vbib-tit { width: 100%; min-width: 0; }
+
+/* Vídeo en otra ventana: el editor deja aquí los mandos, los botones y la ficha de la jugada */
+.vid-main.fuera { grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); }
+.vid-fuera-mandos { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.vid-fuera-mandos .vid-hud { position: static; transform: none; opacity: 1; pointer-events: auto; justify-self: start; max-width: 100%; }
+.vid-fuera-mandos .vid-panel { position: static; max-height: none; }
+.vid-fuera-mandos .vid-botones { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.vid-fuera-mandos .vid-btn { min-height: 52px; }
+.vid-ficha { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 12px; }
+.vid-ficha-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vid-ficha-res { display: flex; gap: 6px; }
+.vid-ficha-res .btn[aria-pressed="true"] { background: var(--accent, #f4571d); color: #fff; border-color: transparent; }
+.vid-ficha textarea { width: 100%; min-width: 0; }
+.vid-pantalla { display: grid; gap: 10px; padding: 10px; min-width: 0; }
+.vid-pantalla-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.vid-pantalla-cab b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1000px) { .vid-main.fuera { grid-template-columns: minmax(0, 1fr); } }
+
+/* Vídeo fuera: botonera y ficha a todo el ancho, una debajo de la otra */
+.vid-main.fuera { grid-template-columns: minmax(0, 1fr); }
+.vid-fuera-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.vid-fuera-mandos .vid-hud { background: var(--panel); border: 1px solid var(--borde); color: var(--texto); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.vid-fuera-mandos .vid-hud .btn, .vid-fuera-mandos .vid-hud select, .vid-fuera-mandos .vid-hud output { color: var(--texto); }
+.vid-fuera-mandos .vid-hud svg { stroke: currentColor; }
+.vid-main.fuera .vid-panel { max-height: none; }
+.vid-main.fuera .vid-botones { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.vjug-caja.con-img { position: relative; display: inline-block; }
+.vjug-img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.vjug-num { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: 18px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.vlst-card, .vlst-card * { min-width: 0; }
+.vlst-card .vbib-meta { overflow-wrap: anywhere; }
+.vjug-caja.con-img { width: 56px; height: 56px; }
+.vlis-filtros, .vlis-chips { min-width: 0; }
+.vlis-chips .vlis-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.vlst { min-width: 0; }
+.vres-bot .btn.vres-si { background: #15803d; background-image: none; }
+.vres-bot .btn.vres-no { background: #b91c1c; background-image: none; }
+.vres-bot .btn .ico { stroke: currentColor; }
