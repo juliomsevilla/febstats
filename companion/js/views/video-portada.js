@@ -1,5 +1,6 @@
 // Portadas y subtítulos de los recortes exportados, dibujados en un canvas de 1920×1080.
 // La portada la propone el sistema y el usuario la retoca (o sube su propia imagen); lo que quede vacío o desmarcado no se pone.
+import { asignadoEn } from "../dorsales.js";
 import { h } from "../util.js";
 import { invoke } from "../api.js";
 import { fuenteImagen } from "../imagenes.js";
@@ -53,7 +54,7 @@ export async function datosDe(m, video) {
   const delPartido = (x) => !!partido && !!jugador && x.jugador === jugador.jugador && x.equipo === jugador.equipo && String(x.partido_id) === String(partido.partido_id);
   const tirosTodos = jugador ? P.tiros.filter((t) => t.jugador === jugador.jugador && t.equipo === jugador.equipo) : [];
   const tiros = P?.tiros.filter(delPartido) || [], linea = P?.partidosJugador.find(delPartido) || null;
-  return { P, local, visitante, jugador, linea, nombre: jugador?.jugador || m.jugador || "", tiros, tirosTodos, equipo: jugador?.equipo || m.equipo || "",
+  return { P, local, visitante, jugador: jugador && asignadoEn(P, partido?.partido_id, jugador.jugador_id) ? { ...jugador, dorsal: asignadoEn(P, partido.partido_id, jugador.jugador_id) } : jugador, linea, nombre: jugador?.jugador || m.jugador || "", tiros, tirosTodos, equipo: jugador?.equipo || m.equipo || "",
     subtitulo: local && visitante ? `${local} – ${visitante}` : m.equipo || "" };
 }
 

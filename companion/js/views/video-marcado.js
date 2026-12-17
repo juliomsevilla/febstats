@@ -1,4 +1,6 @@
 // Qué se pregunta al marcar una jugada y quién jugó el partido. Puro: sin DOM ni acceso a datos.
+import { asignadoEn } from "../dorsales.js";
+
 export const RESULTADOS = [["1", "Positivas"], ["-1", "Negativas"], ["0", "Sin valorar"]];
 export const claveResultado = (m) => (m?.resultado === 1 ? "1" : m?.resultado === -1 ? "-1" : "0");
 
@@ -22,7 +24,13 @@ export function plantillaDelPartido(P, partido, estudiados) {
     const jugadores = filas.filter((f) => f.equipo === equipo).map((f) => {
       const j = P.jugadores?.find((x) => x.jugador === f.jugador && x.equipo === equipo);
       return { clave: `${equipo}\x01${f.jugador}`, jugador: f.jugador, apellidos: j?.apellidos, dorsal: String(f.dorsal ?? ""), jugador_id: j?.jugador_id };
-    }).sort((a, b) => (parseInt(a.dorsal, 10) || 999) - (parseInt(b.dorsal, 10) || 999) || a.jugador.localeCompare(b.jugador, "es"));
+    });
+    // un número puesto en el vídeo significa que se le ha visto jugar, lo diga o no el acta
+    for (const j of P.jugadores || []) {
+      const dorsal = j.equipo === equipo ? asignadoEn(P, partido.partido_id, j.jugador_id) : undefined;
+      if (dorsal != null && !jugadores.some((x) => x.jugador === j.jugador)) jugadores.push({ clave: `${equipo}\x01${j.jugador}`, jugador: j.jugador, apellidos: j.apellidos, dorsal, jugador_id: j.jugador_id });
+    }
+    jugadores.sort((a, b) => (parseInt(a.dorsal, 10) || 999) - (parseInt(b.dorsal, 10) || 999) || a.jugador.localeCompare(b.jugador, "es"));
     return { equipo, equipo_id: c?.equipo_id, logo: c?.logo || null, local: equipo === partido.equipo_local, jugadores };
   };
   const bloques = equipos.map(bloque).filter((b) => b.jugadores.length);

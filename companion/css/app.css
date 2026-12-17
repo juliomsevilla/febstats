@@ -686,6 +686,8 @@ a.btn { color: var(--texto); } a.btn.primario { color: #fff; } a.btn.fantasma { 
 .tabla td .con-foto { min-width: 160px; }
 .foto-edit { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .ficha-foto { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ficha-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.ficha-dorsales { margin-left: auto; text-align: right; min-width: 0; } .ficha-dorsales .vid-pos-fila { justify-content: flex-end; } .ficha-dorsales .vid-pos-fila > span:first-child { flex: none; } .ficha-dorsales .vid-pos-fila > :last-child:not(:first-child) { width: 9rem; flex: none; text-align: center; margin: 0; }
 /* comparador y dispersión de equipos */
 .cmp-anadir { display: flex; justify-content: flex-end; margin-bottom: 8px; }
 .tabla.comparador { table-layout: fixed; min-width: 520px; }
@@ -734,6 +736,8 @@ dialog.dlg-portada { width: min(1200px, calc(100vw - 24px)); }
 .vexp-tabla input[type=text] { width: 100%; min-width: 150px; font: inherit; }
 .vexp-video { display: block; width: 150px; min-width: 100%; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vexp-orden { white-space: nowrap; }
+.vexp-nom-fila { display: flex; align-items: center; gap: 6px; } .vexp-nom-fila input { flex: 1; }
+.vid-pos-fila > span:first-child { flex: 1; min-width: 0; } .nt-form .vid-pos-fila input.vid-dorsal { width: 4.5rem; flex: none; }
 .vexp-mini { width: 96px; height: 54px; object-fit: cover; border-radius: 4px; background: var(--borde); display: block; }
 .vid-j-stats { display: flex; gap: 2px; align-items: center; min-width: 0; } .vid-j-stats select { flex: 1; }
 
@@ -1095,3 +1099,23 @@ svg.scatter.sc-moviendo, svg.scatter.sc-moviendo g { cursor: grabbing !important
 .vres-bot .btn.vres-si { background: #15803d; background-image: none; }
 .vres-bot .btn.vres-no { background: #b91c1c; background-image: none; }
 .vres-bot .btn .ico { stroke: currentColor; }
+
+/* Mosaico de posiciones */
+.pos-rejilla { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.pos-cab > div { display: grid; justify-items: center; padding: 6px 4px; border-bottom: 2px solid var(--borde); min-width: 0; }
+.pos-cab i { font-style: normal; font-weight: 800; color: var(--acento-texto); } .pos-cab span { font-size: 12px; color: var(--suave); text-align: center; overflow-wrap: anywhere; }
+.pos-cartas { grid-auto-flow: row dense; padding-top: 8px; }
+.pos-carta { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; padding: 10px 6px; border: 1px solid var(--borde); border-radius: var(--r); background: var(--panel-2); color: var(--texto); font: inherit; text-align: center; cursor: pointer; }
+.pos-carta b { font-size: 12.5px; overflow-wrap: anywhere; } .pos-carta small { font-size: 11px; color: var(--suave); }
+.pos-carta:hover { border-color: var(--acento); }
+.rol-ref { --rol: var(--ok); } .rol-infra { --rol: light-dark(#c99700, #f0c53a); } .rol-debil { --rol: var(--mal); }
+.pos-carta:is(.rol-ref, .rol-infra, .rol-debil) { border-color: var(--rol); border-top-width: 4px; background: color-mix(in srgb, var(--rol) 16%, var(--panel)); }
+.pos-carta .pos-rol { color: var(--texto); font-weight: 600; }
+.pos-leyenda { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font-size: 12px; color: var(--suave); }
+.pos-leyenda i { display: inline-block; width: 11px; height: 11px; margin-right: 5px; border-radius: 3px; background: var(--rol, var(--borde)); }
+.pos-sin { margin-top: 18px; } .pos-sin h3 { font-size: 13px; margin-bottom: 8px; }
+.pos-sin-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.pos-sin-lista > div { display: grid; gap: 4px; align-content: start; min-width: 0; } .pos-sin-lista select { width: 100%; min-width: 0; }
+.ficha-pos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.ficha-pos > label, .ficha-pos > div { display: grid; gap: 4px; align-content: start; font-size: 12px; color: var(--suave); min-width: 0; }
+.ficha-pos select, .ficha-pos b { font-size: 14px; color: var(--texto); }

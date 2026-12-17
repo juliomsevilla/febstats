@@ -17,6 +17,7 @@ export function pedirResultado(titulo) {
   const d = dialogo("¿Cómo salió la jugada?", h("div", { class: "vres" }, h("div", { class: "vres-bot" }, si, no), saltar), titulo);
   const alTeclar = (ev) => { if (ev.key === "1") { ev.preventDefault(); poner(1); } else if (ev.key === "2") { ev.preventDefault(); poner(-1); } };
   d.addEventListener("keydown", alTeclar);
+  d.addEventListener("close", () => d.removeEventListener("keydown", alTeclar), { once: true }); // #dlg es de todas las ventanas
   si.focus();
   return esperar(d, () => elegido);
 }

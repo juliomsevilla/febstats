@@ -54,7 +54,7 @@ const COLS = [
 function boxscore(p) {
   const bloque = (eq, pts) => h("div", null, h("h2", { style: { fontSize: "15px", marginBottom: "8px" } }, nombreEquipo(eq), ` · ${pts}`),
     tabla({ cols: COLS, filas: S.data.partidosJugador.filter((r) => r.partido_id === p.partido_id && r.equipo === eq), orden: { col: "puntos", dir: -1 }, onOrden: () => {}, claseFila: (r) => (r.faltas_cometidas >= 5 ? "fila-excl" : ""), vacioTxt: "Sin boxscore" }));
-  const cuerpo = h("div", { style: { display: "grid", gap: "20px" } }, bloque(p.equipo_local, p.pts_local), bloque(p.equipo_visitante, p.pts_visitante),
+  const cuerpo = h("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "20px" } }, bloque(p.equipo_local, p.pts_local), bloque(p.equipo_visitante, p.pts_visitante),
     h("div", null, h("button", { type: "button", class: "btn primario", onclick: () => { document.getElementById("dlg").close(); ir({ view: "tiros", f: { pa: p.partido_id } }); } }, "Ver mapa de tiros de este partido")));
   dialogo(`${p.equipo_local} – ${p.equipo_visitante}`, cuerpo, fechaCorta(p.fecha));
 }

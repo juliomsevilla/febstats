@@ -1,4 +1,7 @@
 // Vista "Jugadores": Estadísticas · Índice de Versatilidad · Qué significa, más el detalle por jugador/partido.
+import { dorsalesUsados } from "../dorsales.js";
+import { POSICIONES, posicionesDeVideo, clasificarTriples, CLASES_T3, MIN_T3 } from "../posiciones.js";
+import { mosaicoPosiciones } from "./posiciones-mosaico.js";
 import { h, f0, f1, f2, fpct, tabla, vacioMsg, icono, dialogo, kpi, fechaCorta, tabsBar, conAyuda } from "../util.js";
 import { S, ir, leerHash, jugadorKey, equipoEnFoco, nombreDeKey, equipoDeKey, partidosDeEquipo } from "../state.js";
 import { AYUDA } from "../ayuda.js";
@@ -12,7 +15,7 @@ import { partirNombre } from "../jugada-modelo.js";
 import { olvidarPayloads } from "./vinculo.js";
 import { conImagenes, nombreJugador, nombreEquipo, foto, refJugador, botonImagen } from "../imagenes.js";
 
-const J = { orden: { col: "puntos", dir: -1 }, ordenIdx: { col: "indice_final", dir: -1 }, ordenPJ: { col: "fecha", dir: 1 }, ordenProm: { col: "puntos_prom", dir: -1 }, ordenBox: { col: "puntos", dir: -1 }, ordenTiro: { col: "ppt", dir: -1 }, ordenUso: { col: "uso_pct", dir: -1 }, radarA: "", radarB: "", q: "", tab: "temporada", zoom: { d: null, foco: null } };
+const J = { orden: { col: "puntos", dir: -1 }, ordenIdx: { col: "indice_final", dir: -1 }, ordenPJ: { col: "fecha", dir: 1 }, ordenProm: { col: "puntos_prom", dir: -1 }, ordenBox: { col: "puntos", dir: -1 }, ordenTiro: { col: "ppt", dir: -1 }, ordenUso: { col: "uso_pct", dir: -1 }, ordenT3: { col: "t3_40", dir: -1 }, zoomT3: { d: null, foco: null }, radarA: "", radarB: "", q: "", tab: "temporada", zoom: { d: null, foco: null } };
 const T = (key, label, extra = {}) => ({ key, label, title: AYUDA[key], ...extra });
 const idx100 = (r) => (r.muestra_insuficiente || r.indice_final == null ? null : r.indice_final * 100);
 const celdaIdx = (r) => (idx100(r) == null ? h("span", { class: "pill", title: "Menos de 30 tiros de campo: fuera del ranking", text: "—" })
@@ -69,11 +72,11 @@ export function vistaJugadores(root, f) {
   const foco = equipoEnFoco(f), rerender = () => vistaJugadores(root, f);
   const norm = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   root.replaceChildren(h("div", { class: "titulo" }, h("h1", { text: "Jugadores" }), h("p", { text: foco || "Todos los equipos del grupo" })));
-  root.append(h("div", { class: "card" }, tabsBar([["temporada", "Totales"], ["promedios", "Por partido"], ["tiro", "Tiro"], ["uso", "Posesión y reparto"], ["dispersion", "Uso vs eficiencia"], ["radar", "Radar"], ["indice", "Índice de Versatilidad"], ["info", "Qué significa"]], J.tab, (v) => { J.tab = v; rerender(); }),
+  root.append(h("div", { class: "card" }, tabsBar([["temporada", "Totales"], ["promedios", "Por partido"], ["tiro", "Tiro"], ["uso", "Posesión y reparto"], ["dispersion", "Uso vs eficiencia"], ["triples", "Triples"], ["posiciones", "Posiciones"], ["radar", "Radar"], ["indice", "Índice de Versatilidad"], ["info", "Qué significa"]], J.tab, (v) => { J.tab = v; rerender(); }),
     J.tab === "info" ? explicacion() : J.tab === "indice" ? panelIndice(f, foco, rerender) : J.tab === "tiro" ? panelTabla("tiro", COLS_TIRO, "ordenTiro", "Tiro y eficiencia", "puntos por tiro y porcentajes", f, foco, rerender, norm)
       : J.tab === "promedios" && !f.ju && !f.pa ? panelTabla("promedios", COLS_PROM, "ordenProm", "Medias por partido", "totales divididos entre los partidos jugados", f, foco, rerender, norm)
       : J.tab === "uso" ? panelTabla("uso", COLS_USO, "ordenUso", "Posesión y reparto de tiros", "uso de posesión, eficiencia y peso en los tiros del equipo", f, foco, rerender, norm)
-      : J.tab === "dispersion" ? panelDispersion(f, foco) : J.tab === "radar" ? panelRadar(f, foco, rerender) : panelStats(f, foco, rerender, norm)));
+      : J.tab === "dispersion" ? panelDispersion(f, foco) : J.tab === "triples" ? panelTriples(f, foco, rerender, norm) : J.tab === "posiciones" ? panelPosiciones(foco, rerender) : J.tab === "radar" ? panelRadar(f, foco, rerender) : panelStats(f, foco, rerender, norm)));
 }
 
 function buscador(rerender, norm) {
@@ -131,6 +134,76 @@ function panelDispersion(f, foco) {
     h("p", { class: "nota-kpi", text: `Línea vertical: 20 % de uso (lo normal con 5 jugadores en pista). Línea horizontal: ${f2(liga)} puntos por posesión, la media del grupo. Solo jugadores con 30 o más tiros de campo.` }));
 }
 const USO_REF = 20;
+
+const EDITABLE = () => MODO === "nativo" || MODO === "remoto";
+
+/** Guarda las posiciones de la ficha y las pone en los datos abiertos, sin recargarlos. */
+async function guardarPosiciones(j, principal, secundaria) {
+  const otra = secundaria && secundaria !== principal ? secundaria : null;
+  try { await invoke("guardar_posiciones_jugador", { jugadorId: j.jugador_id, principal: principal || null, secundaria: otra }); }
+  catch (x) { dialogo("No se pudo guardar", h("p", { text: String(x.message || x) })); return false; }
+  olvidarPayloads();
+  for (const x of (S.completo || S.data).jugadores) if (x.jugador_id === j.jugador_id) Object.assign(x, { posicion: principal || null, posicion2: otra });
+  return true;
+}
+
+function panelPosiciones(foco, rerender) {
+  if (!foco) return vacioMsg("Elige un equipo", "El mapa de posiciones es de un equipo: selecciónalo en el filtro de arriba.");
+  return h("div", null, h("h2", { text: "Posiciones" }, h("span", { class: "sub", text: `${foco}; el color es el rol de uso y eficiencia` })),
+    mosaicoPosiciones(S.data.jugadores.filter((j) => j.equipo === foco), {
+      alPulsar: (j) => fichaJugador(j, rerender),
+      alAsignar: EDITABLE() ? async (j, p) => { if (p && await guardarPosiciones(j, p, j.posicion2)) rerender(); } : null,
+    }));
+}
+
+const COLOR_T3 = Object.fromEntries(CLASES_T3.map((c, i) => [c, ["var(--ok)", "var(--mal)", "light-dark(#c99700, #f0c53a)", "var(--suave)"][i]]));
+function panelTriples(f, foco, rerender, norm) {
+  const { filas, refVol, refPct } = clasificarTriples(S.data.jugadores); // las referencias son las del grupo entero
+  if (refVol == null) return vacioMsg("Aún no hay triples registrados");
+  const delEquipo = new Set(pool(foco, norm).map((j) => jugadorKey(j.jugador, j.equipo)));
+  const vis = filas.filter((j) => delEquipo.has(jugadorKey(j.jugador, j.equipo)));
+  const conClase = vis.filter((j) => j.clase_t3);
+  if (J.zoomT3.foco !== foco) J.zoomT3 = { d: null, foco };
+  const mins = conClase.map((j) => j.minutos_total || 0), lo = Math.min(...mins), hi = Math.max(...mins);
+  const [rMin, rMax] = !conImagenes ? [3, 14] : conClase.length > 60 ? [7, 15] : [10, 20];
+  const puntos = conClase.map((j) => {
+    const key = jugadorKey(j.jugador, j.equipo), sel = key === f.ju;
+    return {
+      x: j.t3_40, y: j.t3_acierto, r: rMin + (rMax - rMin) * (hi === lo ? 0.5 : (j.minutos_total - lo) / (hi - lo)), color: COLOR_T3[j.clase_t3], sel,
+      imagen: conImagenes ? refJugador(j.jugador, j.equipo, j.jugador_id) : null,
+      titulo: foco ? j.jugador : `${j.jugador} (${j.equipo})`, corto: j.jugador, etiqueta: sel || (foco && conClase.length <= 16) ? j.jugador : null,
+      filas: [["Equipo", j.equipo], ["Triples", `${j.t3_aciertos}/${j.t3_intentos}`], ["Intentos/40", f1(j.t3_40)], ["Acierto", fpct(j.t3_acierto)], ["Tipo", j.clase_t3]],
+      onclick: () => ir({ f: { ju: key } }),
+    };
+  });
+  const cols = [...IDENT, T("minutos_total", "Min", { num: true, fmt: f0 }), T("t3_aciertos", "T3A", { num: true, title: "Triples anotados" }), T("t3_intentos", "T3I", { num: true, title: "Triples intentados" }),
+    T("t3_40", "T3I/40", { num: true, fmt: f1, title: "Triples intentados por cada 40 minutos" }), T("t3_acierto", "T3%", { num: true, fmt: fpct }),
+    T("clase_t3", "Tipo", { render: (r) => (r.clase_t3 ? h("span", { class: "pill", style: { borderColor: COLOR_T3[r.clase_t3] }, text: r.clase_t3 }) : "—") })].filter((c) => !foco || c.key !== "equipo");
+  return h("div", null,
+    h("h2", null, "Triples: volumen y eficiencia", h("span", { class: "sub", text: foco ? `${foco}; las líneas de referencia son las del grupo entero` : "todos los jugadores del grupo" }),
+      h("span", { style: { flex: 1 } }), buscador(rerender, norm), botonCSV({ cols, filas: vis, orden: J.ordenT3, nombre: nombreArchivo("triples", foco, S.data.temporada) })),
+    puntos.length ? scatter({ vista: J.zoomT3, puntos, ejeX: "Triples intentados por 40 minutos", ejeY: "Acierto en triples (%)", refX: refVol, refY: refPct,
+      cuadrantes: [{ x: "der", y: "arr", texto: CLASES_T3[0] }, { x: "der", y: "aba", texto: CLASES_T3[1] }, { x: "izq", y: "arr", texto: CLASES_T3[2] }, { x: "izq", y: "aba", texto: CLASES_T3[3] }] })
+      : vacioMsg("Aún no hay jugadores con muestra suficiente", `Hacen falta al menos ${MIN_T3} triples intentados.`),
+    h("p", { class: "nota-kpi", text: `Líneas: medias del grupo, ${f1(refVol)} triples intentados por 40 minutos y ${fpct(refPct)} de acierto. Con menos de ${MIN_T3} intentos no se clasifica.` }),
+    tabla({ cols, filas: vis, orden: J.ordenT3, onOrden: (o) => { J.ordenT3 = o; rerender(); }, onFila: (r) => ir({ f: { ju: jugadorKey(r.jugador, r.equipo) } }), claseFila: selClase(f), vacioTxt: "Ningún jugador coincide" }));
+}
+
+function bloquePosiciones(j, alCambiar) {
+  const editable = EDITABLE() && j.jugador_id;
+  const otras = posicionesDeVideo((S.data.posicionesPartido || []).filter((a) => String(a.jugador_id) === String(j.jugador_id) && S.idx.partidos.has(a.partido_id)), j.posicion, j.posicion2);
+  const caja = h("div", { class: "ficha-pos" });
+  const campo = (titulo, valor, poner) => (editable
+    ? h("label", null, titulo, h("select", { "aria-label": titulo, onchange: async (ev) => { if (await poner(ev.target.value)) { alCambiar(); pintar(); } } },
+        h("option", { value: "", text: "—" }), Object.entries(POSICIONES).map(([k, t]) => h("option", { value: k, selected: valor === k || null, text: t }))))
+    : h("div", null, titulo, h("b", { text: POSICIONES[valor] || "—" })));
+  const pintar = () => caja.replaceChildren(
+    campo("Posición principal", j.posicion, (v) => guardarPosiciones(j, v, j.posicion2)),
+    campo("Posición secundaria", j.posicion2, (v) => guardarPosiciones(j, j.posicion, v)),
+    h("div", null, "Otras vistas en vídeo", h("b", { text: otras.map((o) => `${POSICIONES[o.posicion]} (${o.partidos} ${o.partidos === 1 ? "partido" : "partidos"})`).join(", ") || "—" })));
+  pintar();
+  return caja;
+}
 
 // Ejes del radar: [etiqueta, valor(j), formato, mayor_es_mejor]. Cada eje se normaliza entre el peor (0) y el mejor (1) jugador con muestra suficiente.
 const p40 = (k) => (j) => (j.minutos_total > 0 ? (j[k] / j.minutos_total) * 40 : null);
@@ -238,6 +311,15 @@ function explicacion() {
       li("Rol", "solo con 30 o más tiros de campo en la temporada."), li("Referente", "uso del 20 % o más y más puntos por posesión que la media del grupo."),
       li("Punto débil", "uso del 20 % o más pero por debajo de la media: gasta posesiones sin sacarles rendimiento."), li("Infrautilizado", "poco uso pero eficiente: candidato a tener más balón.")),
     ...parte("Uso vs eficiencia", "Gráfico de los jugadores con 30 o más tiros de campo: uso en horizontal, puntos por posesión en vertical y tamaño según los minutos. Las líneas marcan el 20 % de uso y la media de puntos por posesión de todo el grupo, aunque filtres un equipo. Quien queda con poco uso y poca eficiencia aparece como «Secundario». En la aplicación cada jugador es su cara. Para ampliar: arrastra un recuadro, doble clic o los botones + y −; «Mover» desplaza la zona ampliada y «Ver todo» la quita."),
+    ...parte("Triples", "Como Uso vs eficiencia, pero solo con triples: en horizontal los intentados por 40 minutos y en vertical el % de acierto. Las líneas son las medias del grupo entero. Con menos de 10 triples intentados no se clasifica.",
+      li("Tira mucho y mete", "por encima de la media en intentos y en acierto."), li("Tira mucho y mete poco", "muchos intentos con un acierto por debajo de la media."),
+      li("Tira poco y mete", "pocos intentos con buen acierto."), li("Ni tira ni mete", "por debajo de la media en las dos cosas."), li("T3A / T3I", "triples anotados e intentados."), li("T3I/40", "triples intentados por cada 40 minutos jugados.")),
+    ...parte("Posiciones", "El equipo elegido sobre las cinco posiciones (1 base a 5 pívot), según la principal y la secundaria de cada ficha. Si son vecinas, la tarjeta ocupa las dos columnas; si no, va en la principal. Quien no tiene posición sale debajo.",
+      li("Verde", "referente."), li("Amarillo", "infrautilizado."), li("Rojo", "punto débil."), li("Sin color", "secundario o sin rol.")),
+    ...parte("Ficha del jugador", "",
+      li("Posición principal y secundaria", "se eligen en la ficha; la principal sale puesta por defecto en el vídeo."),
+      li("Otras vistas en vídeo", "posiciones puestas en algún partido desde el vídeo que no son ninguna de las dos."),
+      li("Dorsales con los que ha jugado", "partidos con cada número, según el acta y los números puestos en el vídeo. «Usar en la ficha» lo deja como su dorsal.")),
     ...parte("Radar", "Compara a un jugador con otro o con la media en puntos, rebotes, asistencias y robos por 40 minutos, TS%, uso y puntos por posesión. Cada eje va del valor más bajo (centro) al más alto (borde) entre los jugadores con 150 minutos o más (o con más de la mitad de los minutos habituales, si se ha jugado poco). Más uso no significa ser mejor: léelo junto a los puntos por posesión."),
     ...parte("Índice de Versatilidad (0-100)", "Combina tres bloques, cada uno comparado por percentil con el resto de jugadores del grupo (100 = el mejor, 50 = en la media):",
       li("Producción (40 %)", "la valoración de la FEB por 40 minutos (columna Producción/40), para no penalizar a quien juega menos."),
@@ -249,13 +331,14 @@ function explicacion() {
     h("p", { class: "claro", text: "Con menos de 150 minutos en la temporada no se asigna perfil: sus cifras por 40 minutos son poco fiables." }));
 }
 
-export function fichaJugador(j) {
+export function fichaJugador(j, alCerrar) {
+  let cambiado = false;
   const tiros = S.data.tiros.filter((t) => t.equipo === j.equipo && t.jugador === j.jugador), key = jugadorKey(j.jugador, j.equipo);
   const log = S.data.partidosJugador.filter((r) => r.equipo === j.equipo && r.jugador === j.jugador).map((r) => ({ ...r, p: S.idx.partidos.get(r.partido_id) })).sort((a, b) => (a.p?.fecha || "").localeCompare(b.p?.fecha || ""));
   const cabecera = conImagenes ? h("div", { class: "ficha-foto" }) : null;
   const pintarFoto = () => cabecera?.replaceChildren(foto(refJugador(j.jugador, j.equipo, j.jugador_id), "cara enorme"), botonImagen(refJugador(j.jugador, j.equipo, j.jugador_id), "Cambiar foto", pintarFoto) || "");
   pintarFoto();
-  const cuerpo = h("div", { style: { display: "grid", gap: "16px" } }, cabecera,
+  const cuerpo = h("div", { style: { display: "grid", gap: "16px" } }, h("div", { class: "ficha-cab" }, cabecera, bloqueDorsales(j, log, () => d)), bloquePosiciones(j, () => { cambiado = true; }),
     h("div", { class: "kpis" }, kpi("Partidos", j.partidos), kpi("Puntos/PJ", f1(j.puntos_prom)), kpi("Rebotes/PJ", f1(j.reb_tot_prom)), kpi("Asistencias/PJ", f1(j.asistencias_prom)), kpi("TC%", fpct(j.tc_pct)),
       kpi("Valoración/PJ", f1(j.valoracion_prom)), kpi("Índice de Versatilidad", idx100(j) == null ? "—" : f1(idx100(j)), { nota: AYUDA.indice_final }), kpi("Perfil", j.perfil || "—"), kpi("TS%", fpct(ts100(j)), { nota: AYUDA.ts_pct }), kpi("Uso (USG%)", fpct(j.uso_pct), { nota: AYUDA.uso_pct })),
     h("div", { class: "grid dos" },
@@ -267,32 +350,48 @@ export function fichaJugador(j) {
     null);
   const editable = (MODO === "nativo" || MODO === "remoto") && j.jugador_id;
   let d;
-  d = dialogo(j.jugador, cuerpo, `${j.equipo} · #${j.dorsal ?? "?"}${j.posicion ? " · " + (POSICIONES[j.posicion] || j.posicion) : ""}${j.perfil ? " · " + j.perfil : ""}${j.jugador_feb ? ` · FEB: ${j.jugador_feb}` : ""}`, [
+  d = dialogo(j.jugador, cuerpo, `${j.equipo} · #${j.dorsal ?? "?"}${j.perfil ? " · " + j.perfil : ""}${j.jugador_feb ? ` · FEB: ${j.jugador_feb}` : ""}`, [
     h("button", { type: "button", class: "btn primario", onclick: () => { d.close(); ir({ view: "tiros", f: { ju: key } }); } }, "Ver su mapa de tiros completo"),
-    editable ? h("button", { type: "button", class: "btn", onclick: () => editarPropios(j, d) }, "Editar nombre, dorsal y posición") : null]);
+    editable ? h("button", { type: "button", class: "btn", onclick: () => editarPropios(j, d) }, "Editar nombre y dorsal") : null]);
+  d.addEventListener("close", () => { if (cambiado) alCerrar?.(); }, { once: true });
 }
-const POSICIONES = { base: "Base", escolta: "Escolta", alero: "Alero", "ala-pivot": "Ala-pívot", pivot: "Pívot" };
+
+/** Nombre vacío = el de la FEB. `dorsal` vacío o igual al de la FEB = el de la FEB. */
+async function guardarPropios(j, dlg, { nombre, apellidos, dorsal }) {
+  const feb = j.jugador_feb || j.jugador;
+  try {
+    const completo = `${(nombre || "").trim()} ${(apellidos || "").trim()}`.trim(), deFeb = !completo || completo === feb;
+    await invoke("guardar_jugador_propio", { jugadorId: j.jugador_id, nombre: deFeb ? null : nombre, apellidos: deFeb ? null : apellidos,
+      dorsal: dorsal && dorsal !== String(j.dorsal_feb ?? j.dorsal ?? "") ? dorsal : null, equipo: j.equipo, temporada: S.data.temporada });
+    const nuevo = deFeb ? feb : completo;
+    olvidarPayloads();
+    const f = leerHash().f; dlg.close(); S.data = null;
+    ir({ f: { ju: f.ju === jugadorKey(j.jugador, j.equipo) ? jugadorKey(nuevo, j.equipo) : f.ju } });
+  } catch (x) { dialogo("No se pudo guardar", h("p", { text: String(x.message || x) })); }
+}
+
+const nombrePropio = (j) => (!j.jugador_feb ? { nombre: "", apellidos: "" } : j.apellidos ? { nombre: j.jugador.slice(0, -j.apellidos.length).trim(), apellidos: j.apellidos } : partirNombre(j.jugador));
+
+function bloqueDorsales(j, log, dlg) {
+  const usados = dorsalesUsados(log, (S.data.dorsalesPartido || []).filter((a) => String(a.jugador_id) === String(j.jugador_id) && S.idx.partidos.has(a.partido_id)));
+  if (!usados.length) return null;
+  const editable = (MODO === "nativo" || MODO === "remoto") && j.jugador_id;
+  return h("div", { class: "ficha-dorsales" }, h("h2", { text: "Dorsales con los que ha jugado", style: { fontSize: "15px", marginBottom: "6px" } }),
+    usados.map((u) => h("div", { class: "vid-pos-fila" },
+      h("span", { text: `#${u.dorsal} · ${u.partidos} ${u.partidos === 1 ? "partido" : "partidos"}${u.video ? ` (${u.video} según tus vídeos)` : ""}` }),
+      u.dorsal === String(j.dorsal) ? h("span", { class: "vid-ayuda", text: "En su ficha" })
+        : editable ? h("button", { type: "button", class: "btn peq", onclick: () => guardarPropios(j, dlg(), { ...nombrePropio(j), dorsal: u.dorsal }) }, "Usar en la ficha") : null)),
+    h("p", { class: "vid-ayuda", text: `Dorsal en la FEB: #${j.dorsal_feb ?? j.dorsal ?? "?"}` }));
+}
 
 /** Nombre y dorsal propios: se guardan por id de la FEB, así que las descargas nuevas no los pisan. */
 function editarPropios(j, dlg) {
-  const feb = j.jugador_feb || j.jugador;
   const partes = j.apellidos ? { nombre: j.jugador.slice(0, -j.apellidos.length).trim(), apellidos: j.apellidos } : partirNombre(j.jugador);
-  const nombre = h("input", { type: "text", value: partes.nombre, style: { width: "100%" } }), apellidos = h("input", { type: "text", value: partes.apellidos, style: { width: "100%" } }), dorsal = h("input", { type: "text", value: j.dorsal ?? "", inputmode: "numeric", style: { width: "6rem" } });
-  const posicion = h("select", { "aria-label": "Posición habitual" }, h("option", { value: "", text: "—" }), Object.entries(POSICIONES).map(([k, t]) => h("option", { value: k, selected: j.posicion === k || null, text: t })));
-  const guardar = async (vacio) => {
-    try {
-      const completo = `${nombre.value.trim()} ${apellidos.value.trim()}`.trim(), deFeb = vacio || completo === feb;
-      const num = vacio ? "" : dorsal.value.trim();
-      await invoke("guardar_jugador_propio", { jugadorId: j.jugador_id, nombre: deFeb ? null : nombre.value, apellidos: deFeb ? null : apellidos.value,
-        dorsal: num && num !== String(j.dorsal_feb ?? j.dorsal ?? "") ? num : null, posicion: posicion.value || null, equipo: j.equipo, temporada: S.data.temporada });
-      const nuevo = deFeb ? feb : completo || feb;
-      olvidarPayloads();
-      const f = leerHash().f; dlg.close(); S.data = null;
-      ir({ f: { ju: f.ju === jugadorKey(j.jugador, j.equipo) ? jugadorKey(nuevo, j.equipo) : f.ju } });
-    } catch (x) { dialogo("No se pudo guardar", h("p", { text: String(x.message || x) })); }
-  };
+  const nombre = h("input", { type: "text", value: partes.nombre, style: { width: "100%" } }), apellidos = h("input", { type: "text", value: partes.apellidos, style: { width: "100%" } }), dorsal = h("input", { type: "text", value: j.dorsal ?? "", inputmode: "numeric", maxlength: 2, style: { width: "6rem" } });
+  const guardar = (vacio) => guardarPropios(j, dlg, { nombre: vacio ? "" : nombre.value, apellidos: vacio ? "" : apellidos.value,
+    dorsal: vacio ? "" : dorsal.value.trim() });
   dialogo("Nombre y dorsal", h("div", { class: "nt-form" },
     h("p", { text: `En la FEB: ${j.jugador_feb || j.jugador}. Se verá así en toda la app; los datos de la FEB no se tocan.` }),
-    h("label", null, "Nombre ", nombre), h("label", null, "Apellidos ", apellidos), h("label", null, "Dorsal ", dorsal), h("p", { class: "vid-ayuda", text: `El dorsal vale solo para ${j.equipo} en la temporada ${S.data.temporada}; el resto de datos, para cualquier equipo y año.` }), h("label", null, "Posición habitual ", posicion), h("p", { class: "vid-ayuda", text: "En el vídeo cada partido hereda esta posición; allí se puede cambiar solo para ese partido." }),
+    h("label", null, "Nombre ", nombre), h("label", null, "Apellidos ", apellidos), h("label", null, "Dorsal ", dorsal), h("p", { class: "vid-ayuda", text: `El dorsal vale solo para ${j.equipo} en la temporada ${S.data.temporada}; el resto de datos, para cualquier equipo y año.` }),
     h("div", { class: "nt-acciones" }, h("button", { type: "button", class: "btn fantasma", onclick: () => guardar(true) }, "Volver al nombre y dorsal de la FEB"), h("button", { type: "button", class: "btn primario", onclick: () => guardar(false) }, "Guardar"))));
 }

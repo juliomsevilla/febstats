@@ -2,6 +2,8 @@
 // las ajusta en la barra de recorte y quedan guardadas como minivídeos (un tramo del original: no se copia ningún archivo).
 // Cada jugada guarda el tiempo del vídeo, el tiempo de juego (cuarto + reloj), la nota y, si el vídeo está vinculado a un
 // partido FEB, el jugador.
+import { asignadoEn } from "../dorsales.js";
+import { olvidarPayloads } from "./video-portada.js";
 import { h, dialogo, icono } from "../util.js";
 import { invoke, MODO, escuchar } from "../api.js";
 import { paramHash, jugadorKey, S } from "../state.js";
@@ -20,7 +22,7 @@ const EN_VENTANA = MODO === "nativo";
 const pendientes = new Set(); // guardados en curso: al devolver el vídeo se espera a que acaben
 const rastrear = async (p) => { pendientes.add(p); try { return await p; } finally { pendientes.delete(p); } };
 const fmtArchivo = (t) => { t = Math.floor(t || 0); const hh = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return `${hh ? hh + "h" : ""}${String(m).padStart(2, "0")}m${String(s).padStart(2, "0")}s`; };
-const V = { docs: [], botones: [], eventos: [], cuartos: [], posiciones: new Map(), tGuardado: 0, video: null, filtro: "", sel: null, partido: null, jugadores: [], vinculo: { j1: "", j2: "", e1: "", e2: "", jugada: null }, cache: new Map(), aviso: "", orden: { col: "t", dir: 1 }, pendiente: null, ini: null, fin: null };
+const V = { docs: [], botones: [], eventos: [], cuartos: [], posiciones: new Map(), dorsales: new Map(), tGuardado: 0, video: null, filtro: "", sel: null, partido: null, jugadores: [], vinculo: { j1: "", j2: "", e1: "", e2: "", jugada: null }, cache: new Map(), aviso: "", orden: { col: "t", dir: 1 }, pendiente: null, ini: null, fin: null };
 
 // ---- cuartos: el entrenador marca dónde empieza cada cuarto/prórroga y el cuarto de cada jugada se deduce de ahí ----
 const cuartoEn = (t) => V.cuartos.filter((c) => c.t_video <= t + 0.5).pop()?.periodo ?? null;
@@ -34,7 +36,8 @@ async function datosPartido(grupo_db, partido_id) {
   try {
     const P = await invoke("leer_payload", { db: grupo_db });
     const partido = P.partidos.find((x) => String(x.partido_id) === String(partido_id));
-    if (partido) r = { partido, jugadores: P.jugadores.filter((j) => j.equipo === partido.equipo_local || j.equipo === partido.equipo_visitante).sort((a, b) => a.equipo.localeCompare(b.equipo, "es") || a.jugador.localeCompare(b.jugador, "es")), plantilla: plantillaDelPartido(P, partido, equiposDe(V.video)) };
+    const acta = new Map(P.partidosJugador.filter((f) => String(f.partido_id) === String(partido_id)).map((f) => [`${f.equipo}\x01${f.jugador}`, f]));
+    if (partido) r = { partido, jugadores: P.jugadores.filter((j) => j.equipo === partido.equipo_local || j.equipo === partido.equipo_visitante).map((j) => ({ ...j, dorsal_ficha: j.dorsal, dorsal: asignadoEn(P, partido_id, j.jugador_id) ?? acta.get(claveJ(j))?.dorsal ?? j.dorsal })).sort((a, b) => a.equipo.localeCompare(b.equipo, "es") || a.jugador.localeCompare(b.jugador, "es")), plantilla: plantillaDelPartido(P, partido, equiposDe(V.video)) };
   } catch { /* datos FEB no disponibles: el vídeo funciona sin vínculo */ }
   V.cache.set(k, r);
   return r;
@@ -69,22 +72,36 @@ async function cargarPosiciones() {
   V.posiciones = new Map();
   if (!V.video?.partido_id) return;
   V.posGlobal = new Map();
+  V.dorsales = new Map();
+  try { for (const r of await invoke("listar_dorsales_partido", { partidoId: String(V.video.partido_id) })) V.dorsales.set(String(r.jugador_id), r.dorsal); } catch { /* sin dorsales de partido */ }
   try { for (const r of await invoke("listar_jugadores_propios")) if (r.posicion) V.posGlobal.set(String(r.jugador_id), r.posicion); } catch { /* sin posiciones de ficha */ }
   try { for (const r of await invoke("listar_posiciones", { partidoId: String(V.video.partido_id) })) V.posiciones.set(String(r.jugador_id), r.posicion); } catch { /* sin posiciones */ }
 }
 const POSICIONES = [["base", "Base"], ["escolta", "Escolta"], ["alero", "Alero"], ["ala-pivot", "Ala-pívot"], ["pivot", "Pívot"]];
 
-/** Posición de cada jugador del partido, puesta a mano (sirve de filtro en las listas de reproducción). */
+/** Dorsal y posición de cada jugador en este partido, puestos a mano. */
 function dialogoPosiciones() {
   if (!V.partido) return;
-  const cuerpo = h("div", { class: "nt-form" }, h("p", { text: "La posición se guarda en la ficha del jugador y vale para todos sus partidos. Si ya tiene una y la cambias aquí, el cambio es solo para este partido; «—» vuelve a la de la ficha. Se usa para filtrar las jugadas y las listas de reproducción." }),
+  const cuerpo = h("div", { class: "nt-form" }, h("p", { text: "Sale puesta la posición principal de su ficha, que vale para todos sus partidos. Si ya tiene una y la cambias aquí, el cambio es solo para este partido; «—» vuelve a la de la ficha. Se usa para filtrar las jugadas y las listas de reproducción." }),
+    h("p", { text: "Dorsal: escríbelo solo si en este partido llevó otro número que el que aparece. Vale para este partido y no cambia el de su ficha." }),
     [V.partido.equipo_local, V.partido.equipo_visitante].map((eq) => h("div", null, h("b", { text: eq }),
       V.jugadores.filter((j) => j.equipo === eq).map((j) => h("div", { class: "vid-pos-fila" }, h("span", { text: `${j.dorsal ? "#" + j.dorsal + " " : ""}${j.jugador}` }),
+        h("input", { type: "text", class: "vid-dorsal", inputmode: "numeric", maxlength: 2, "aria-label": `Dorsal de ${j.jugador} en este partido`, placeholder: "Nº", value: V.dorsales.get(String(j.jugador_id)) || "", onchange: async (ev) => {
+          try { await invoke("guardar_dorsal_partido", { partidoId: String(V.video.partido_id), jugadorId: String(j.jugador_id), dorsal: ev.target.value.trim() || null }); }
+          catch (x) { ev.target.value = V.dorsales.get(String(j.jugador_id)) || ""; dialogo("No se pudo guardar", h("p", { text: String(x.message || x) })); return; }
+          await refrescarDorsales();
+          const n = V.jugadores.find((x) => claveJ(x) === claveJ(j))?.dorsal;
+          ev.target.previousElementSibling.textContent = `${n ? "#" + n + " " : ""}${j.jugador}`; } }),
         h("select", { "aria-label": `Posición de ${j.jugador}`, onchange: async (ev) => {
           await invoke("guardar_posicion", { partidoId: String(V.video.partido_id), jugadorId: String(j.jugador_id), posicion: ev.target.value || null });
           await cargarPosiciones(); S.data = null; d.close(); dialogoPosiciones(); } },
           h("option", { value: "", text: V.posGlobal.get(String(j.jugador_id)) ? `— (ficha: ${POSICIONES.find((x) => x[0] === V.posGlobal.get(String(j.jugador_id)))?.[1]})` : "—" }), POSICIONES.map(([k, t]) => h("option", { value: k, selected: (V.posiciones.get(String(j.jugador_id)) || V.posGlobal.get(String(j.jugador_id))) === k || null, text: t }))))))));
-  const d = dialogo("Posiciones del partido", cuerpo, `${V.partido.equipo_local} – ${V.partido.equipo_visitante}`);
+  const d = dialogo("Dorsales y posiciones del partido", cuerpo, `${V.partido.equipo_local} – ${V.partido.equipo_visitante}`);
+}
+
+async function refrescarDorsales() {
+  V.cache.clear(); olvidarPayloads(); S.data = null;
+  await resolverPartido(); await cargarPosiciones(); V.repintar?.();
 }
 
 const claveJ = (j) => `${j.equipo}\x01${j.jugador}`;
@@ -95,7 +112,7 @@ function pintar(root, tInicial = 0) {
   const cab = h("div", { class: "vid-cab" }, h("a", { class: "btn peq", href: "#/video?biblioteca=1" }, "← Vídeos"), h("b", { class: "vid-h", text: V.video.titulo }),
     equiposDe(V.video).length ? h("span", { class: "vid-ayuda vid-estudiados", text: `Equipos estudiados: ${equiposDe(V.video).join(", ")}` }) : null,
     V.partido ? h("span", { class: "vid-ok", text: `${V.partido.equipo_local} – ${V.partido.equipo_visitante}` }) : null,
-    V.partido ? h("button", { type: "button", class: "btn peq", onclick: dialogoPosiciones, title: "Base, escolta, alero, ala-pívot o pívot de cada jugador en este partido" }, "Posiciones") : null,
+    V.partido ? h("button", { type: "button", class: "btn peq", onclick: dialogoPosiciones, title: "Número que llevó y posición de cada jugador en este partido" }, "Dorsales y posiciones") : null,
     h("a", { class: "btn peq", href: "#/video?lista=1" }, icono("play"), "Crear lista de reproducción"),
     EN_VENTANA && !fuera ? h("button", { type: "button", class: "btn peq", onclick: () => sacar(), title: "Pone el vídeo en otra ventana (por ejemplo, en otro monitor) y deja aquí los botones y las notas" }, icono("pantalla"), "Sacar el vídeo") : null);
 
@@ -244,6 +261,7 @@ function pintar(root, tInicial = 0) {
   const cabecera = h("tr");
   const pintarCabecera = () => cabecera.replaceChildren(...COLS.map(([c, t]) => h("th", { class: "ord", "aria-sort": V.orden.col === c ? (V.orden.dir > 0 ? "ascending" : "descending") : "none",
     onclick: () => { V.orden = { col: c, dir: V.orden.col === c ? -V.orden.dir : 1 }; pintarTabla(); }, text: t + (V.orden.col === c ? (V.orden.dir > 0 ? " ▲" : " ▼") : "") }), h("th")));
+  V.repintar = () => pintarTabla();
   const pintarTabla = () => {
     let ev = ordenar(V.eventos.filter((e) => !V.filtro || String(e.boton_id) === V.filtro));
     const pend = V.pendiente && ev.find((e) => e.id === V.pendiente && !(e.nota || "").trim());

@@ -124,17 +124,17 @@ export async function dialogoExportar({ marcas, todas = marcas, videos, docs, gu
       } }, descripcionDe(f.m.nota));
       const ajustar = MODO === "nativo" && !f.falta ? h("button", { type: "button", class: "btn fantasma vid-b", title: "Ajustar recorte en una ventana aparte", "aria-label": "Ajustar recorte", onclick: () => abrirEnVentana(`#/video?v=${f.m.video_id}&m=${f.m.id}&solo=1`, `Ajustar recorte · ${f.m.video}`) }, icono("tijeras")) : null;
       return h("tr", { class: f.falta ? "falta" : "" },
-        h("td", null, h("button", { type: "button", class: "btn fantasma vid-b vexp-asa", "aria-label": "Arrastrar para ordenar", title: "Arrastra para cambiar el orden", onpointerdown: (ev) => arrastrar(ev, i) }, icono("lista"))),
+        h("td", { class: "vexp-orden" }, h("button", { type: "button", class: "btn fantasma vid-b vexp-asa", "aria-label": "Arrastrar para ordenar", title: "Arrastra para cambiar el orden", onpointerdown: (ev) => arrastrar(ev, i) }, icono("lista")), ajustar),
         h("td", null, casilla(f.sel, "Incluir", (v) => { f.sel = v; pintar(); })),
         vistas ? h("td", null, h("div", { class: "vexp-mini-caja" }, mini)) : null,
-        h("td", { class: "vexp-nom" }, h("input", { type: "text", value: f.nombre, "aria-label": "Nombre del recorte", title: f.m.video, onchange: (ev) => { f.nombre = ev.target.value; } }),
+        h("td", { class: "vexp-nom" }, h("div", { class: "vexp-nom-fila" }, f.m.resultado ? h("span", { class: f.m.resultado > 0 ? "vlis-res si" : "vlis-res no", role: "img", "aria-label": f.m.resultado > 0 ? "Positiva" : "Negativa" }, icono(f.m.resultado > 0 ? "bien" : "cerrar")) : null, h("input", { type: "text", value: f.nombre, "aria-label": "Nombre del recorte", title: f.m.video, onchange: (ev) => { f.nombre = ev.target.value; } })),
           vistas ? h("small", { class: "vexp-video", title: f.m.video, text: f.falta ? `${f.m.video} (sin archivo)` : f.m.video }) : null),
         h("td", { class: "vexp-desc" }, desc),
         h("td", null, casilla(f.cfg.subtitulos, "Estampar la descripción como subtítulo", (v) => { f.cfg.subtitulos = v; guardarCfg(clave, f.cfg); })),
         h("td", { class: "vexp-por" }, casilla(f.cfg.usar, "Portada antes de este recorte", (v) => { f.cfg.usar = v; guardarCfg(clave, f.cfg); pintar(); }),
           h("button", { type: "button", class: "btn peq", onclick: async () => editarPortada({ clave, cfg: f.cfg, nombre: f.nombre, datos: await datosDe(f.m, f.v), alCerrar: pintar }) }, "Editar…")),
         h("td", { text: `${Math.round(f.m.t_fin - f.m.t_ini)} s` }),
-        h("td", { class: "vexp-orden" }, ajustar,
+        h("td", { class: "vexp-orden" },
           h("button", { type: "button", class: "btn fantasma vid-b", "aria-label": "Subir", disabled: i === 0 || null, onclick: () => { filas = mover(filas, i, i - 1); pintar(); } }, icono("arriba")),
           h("button", { type: "button", class: "btn fantasma vid-b", "aria-label": "Bajar", disabled: i === filas.length - 1 || null, onclick: () => { filas = mover(filas, i, i + 1); pintar(); } }, icono("abajo"))));
     }));
@@ -193,7 +193,7 @@ export async function dialogoExportar({ marcas, todas = marcas, videos, docs, gu
   const todas_ = (clave, texto) => h("label", { class: "vlis-casilla" }, h("input", { type: "checkbox", checked: filas.every((f) => f.cfg[clave]) || null, onchange: (ev) => { for (const f of filas) { f.cfg[clave] = ev.target.checked; guardarCfg(`clip:${f.m.id}`, f.cfg); } pintar(); } }), texto);
   const interruptor = h("label", { class: "vlis-casilla vexp-previas" }, h("input", { type: "checkbox", checked: vistas || null, onchange: (ev) => { vistas = ev.target.checked; recordarVistas(vistas); pintar(); cabecera(); } }), "Vistas previas");
   const cabeza = h("tr");
-  const cabecera = () => cabeza.replaceChildren(h("th"), h("th", null, todos), vistas ? h("th") : null, ...["Nombre", "Descripción", "Subtítulos", "Portada", "Duración", ""].map((t) => h("th", { text: t })));
+  const cabecera = () => cabeza.replaceChildren(...[h("th"), h("th", null, todos), vistas ? h("th") : null, ...["Nombre", "Descripción", "Subtítulos", "Portada", "Duración", ""].map((t) => h("th", { text: t }))].filter(Boolean));
   const enFila = new Set(); // jugadas ya en la tabla
   const otras = () => { enFila.clear(); filas.forEach((f) => enFila.add(f.m.id)); return todas.filter((m) => !enFila.has(m.id) && porId.get(m.video_id)?.existe !== false); };
   const anadir = h("button", { type: "button", class: "btn vexp-otras", onclick: () => dialogoAnadir({ candidatas: otras(), porId, alAnadir: (ms) => { filas = [...filas, ...ms.map(nuevaFila)]; pintar(); } }) }, "Añadir otras jugadas…");

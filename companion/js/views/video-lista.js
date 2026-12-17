@@ -128,7 +128,8 @@ export async function vistaLista(root) {
     ol.replaceChildren(...(lista.length ? lista.map((m) => h("li", { "data-id": m.id, class: disponible(m) ? "" : "falta" },
       h("button", { type: "button", disabled: !disponible(m) || null, title: disponible(m) ? "" : "Archivo de vídeo no encontrado", onclick: () => { terminada = null; reproducir(m); } },
         h("span", { class: "vlis-punto", style: `background:${m.color || "#888"}` }),
-        h("span", { class: "vlis-txt" }, h("b", null, m.resultado ? h("span", { class: m.resultado > 0 ? "vlis-res si" : "vlis-res no", role: "img", "aria-label": m.resultado > 0 ? "Positiva" : "Negativa" }, icono(m.resultado > 0 ? "bien" : "cerrar")) : null, [m.boton || "Sin etiqueta", m.jugador].filter(Boolean).join(" · ")), m.resultado ? h("span", { class: m.resultado > 0 ? "vlis-res si" : "vlis-res no", role: "img", "aria-label": m.resultado > 0 ? "Positiva" : "Negativa" }, icono(m.resultado > 0 ? "bien" : "cerrar")) : null, h("small", { text: `${m.video} · ${fmt(m.t_ini)}${m.nota ? " · " + m.nota : ""}` })),
+        h("span", { class: "vlis-txt" }, h("b", null, [m.boton || "Sin etiqueta", m.jugador].filter(Boolean).join(" · ")), h("small", { text: `${m.video} · ${fmt(m.t_ini)}${m.nota ? " · " + m.nota : ""}` })),
+        m.resultado ? h("span", { class: m.resultado > 0 ? "vlis-res si" : "vlis-res no", role: "img", "aria-label": m.resultado > 0 ? "Positiva" : "Negativa" }, icono(m.resultado > 0 ? "bien" : "cerrar")) : null,
         h("i", { text: `${Math.round(m.t_fin - m.t_ini)} s` })),
       MODO === "nativo" && disponible(m) ? h("button", { type: "button", class: "vlis-ajustar", title: "Ajustar recorte en una ventana aparte", "aria-label": "Ajustar recorte", onclick: () => ajustar(m) }, icono("tijeras")) : null)) : [h("li", { class: "vid-vacio", text: "Ningún recorte con estos filtros." })]));
     marcarActual();
