@@ -76,7 +76,7 @@ export function vistaJugadores(root, f) {
     J.tab === "info" ? explicacion() : J.tab === "indice" ? panelIndice(f, foco, rerender) : J.tab === "tiro" ? panelTabla("tiro", COLS_TIRO, "ordenTiro", "Tiro y eficiencia", "puntos por tiro y porcentajes", f, foco, rerender, norm)
       : J.tab === "promedios" && !f.ju && !f.pa ? panelTabla("promedios", COLS_PROM, "ordenProm", "Medias por partido", "totales divididos entre los partidos jugados", f, foco, rerender, norm)
       : J.tab === "uso" ? panelTabla("uso", COLS_USO, "ordenUso", "Posesión y reparto de tiros", "uso de posesión, eficiencia y peso en los tiros del equipo", f, foco, rerender, norm)
-      : J.tab === "dispersion" ? panelDispersion(f, foco) : J.tab === "triples" ? panelTriples(f, foco, rerender, norm) : J.tab === "posiciones" ? panelPosiciones(foco, rerender) : J.tab === "radar" ? panelRadar(f, foco, rerender) : panelStats(f, foco, rerender, norm)));
+      : J.tab === "dispersion" ? panelDispersion(f, foco, rerender) : J.tab === "triples" ? panelTriples(f, foco, rerender, norm) : J.tab === "posiciones" ? panelPosiciones(foco, rerender) : J.tab === "radar" ? panelRadar(f, foco, rerender) : panelStats(f, foco, rerender, norm)));
 }
 
 function buscador(rerender, norm) {
@@ -108,7 +108,7 @@ function panelTabla(id, colsTodas, claveOrden, titulo, sub, f, foco, rerender, n
     id === "uso" ? h("p", { class: "nota-kpi", text: "El rol (Referente / Punto débil / Infrautilizado) solo se asigna con 30 o más tiros de campo en la temporada." }) : null);
 }
 
-function panelDispersion(f, foco) {
+function panelDispersion(f, foco, rerender) {
   const D = S.data, MIN_TC = 30;
   const todos = D.jugadores.filter((j) => (!foco || j.equipo === foco) && j.uso_pct != null && j.pp_pos != null && (j.tc_intentos || 0) >= MIN_TC);
   if (!todos.length) return vacioMsg("Aún no hay jugadores con muestra suficiente", "Hacen falta al menos 30 tiros de campo por jugador.");
@@ -122,11 +122,11 @@ function panelDispersion(f, foco) {
       x: j.uso_pct, y: j.pp_pos, r: radio(j.minutos_total || 0), color: ROL_COLOR[j.rol] || "var(--suave)", imagen: conImagenes ? refJugador(j.jugador, j.equipo, j.jugador_id) : null, sel,
       titulo: foco ? j.jugador : `${j.jugador} (${j.equipo})`, corto: j.jugador, etiqueta: sel || (foco && todos.length <= 16) ? j.jugador : null,
       filas: [["Equipo", j.equipo], ["Uso", fpct(j.uso_pct)], ["Pts/posesión", f2(j.pp_pos)], ["Minutos", f0(j.minutos_total)], ["Rol", j.rol || "—"]],
-      onclick: () => ir({ f: { ju: key } }),
+      onclick: () => fichaJugador(j, rerender), directo: true,
     };
   });
   if (J.zoom.foco !== foco) J.zoom = { d: null, foco }; // otro equipo, otro encuadre
-  return h("div", null, h("h2", { text: "Uso vs eficiencia" }, h("span", { class: "sub", text: foco ? `${foco}; las líneas de referencia son las del grupo entero` : "todos los jugadores del grupo; clic en un punto para filtrarlo" })),
+  return h("div", null, h("h2", { text: "Uso vs eficiencia" }, h("span", { class: "sub", text: foco ? `${foco}; las líneas de referencia son las del grupo entero` : "todos los jugadores del grupo; pulsa uno para ver su ficha" })),
     scatter({ vista: J.zoom, puntos, ejeX: "Uso de posesión (%)", ejeY: "Puntos por posesión usada", refX: USO_REF, refY: liga,
       cuadrantes: [{ x: "der", y: "arr", texto: "Referente" }, { x: "der", y: "aba", texto: "Punto débil" }, { x: "izq", y: "arr", texto: "Infrautilizado" }, { x: "izq", y: "aba", texto: "Secundario" }] }),
     h("div", { class: "leyenda-rol" }, ...(conImagenes ? [] : [...Object.entries(ROL_COLOR), ["Secundario", "var(--suave)"]].map(([k, c]) => h("span", null, h("i", { style: { background: c } }), k))),
@@ -173,7 +173,7 @@ function panelTriples(f, foco, rerender, norm) {
       imagen: conImagenes ? refJugador(j.jugador, j.equipo, j.jugador_id) : null,
       titulo: foco ? j.jugador : `${j.jugador} (${j.equipo})`, corto: j.jugador, etiqueta: sel || (foco && conClase.length <= 16) ? j.jugador : null,
       filas: [["Equipo", j.equipo], ["Triples", `${j.t3_aciertos}/${j.t3_intentos}`], ["Intentos/40", f1(j.t3_40)], ["Acierto", fpct(j.t3_acierto)], ["Tipo", j.clase_t3]],
-      onclick: () => ir({ f: { ju: key } }),
+      onclick: () => fichaJugador(j, rerender), directo: true,
     };
   });
   const cols = [...IDENT, T("minutos_total", "Min", { num: true, fmt: f0 }), T("t3_aciertos", "T3A", { num: true, title: "Triples anotados" }), T("t3_intentos", "T3I", { num: true, title: "Triples intentados" }),
@@ -310,8 +310,8 @@ function explicacion() {
       li("Pos", AYUDA.pos_usadas), li("Uso", AYUDA.uso_pct), li("Pts/pos", AYUDA.pp_pos), li("% T2 / T3 / TC eq.", "parte de los tiros de su equipo que lanza él (sin ajustar por minutos)."),
       li("Rol", "solo con 30 o más tiros de campo en la temporada."), li("Referente", "uso del 20 % o más y más puntos por posesión que la media del grupo."),
       li("Punto débil", "uso del 20 % o más pero por debajo de la media: gasta posesiones sin sacarles rendimiento."), li("Infrautilizado", "poco uso pero eficiente: candidato a tener más balón.")),
-    ...parte("Uso vs eficiencia", "Gráfico de los jugadores con 30 o más tiros de campo: uso en horizontal, puntos por posesión en vertical y tamaño según los minutos. Las líneas marcan el 20 % de uso y la media de puntos por posesión de todo el grupo, aunque filtres un equipo. Quien queda con poco uso y poca eficiencia aparece como «Secundario». En la aplicación cada jugador es su cara. Para ampliar: arrastra un recuadro, doble clic o los botones + y −; «Mover» desplaza la zona ampliada y «Ver todo» la quita."),
-    ...parte("Triples", "Como Uso vs eficiencia, pero solo con triples: en horizontal los intentados por 40 minutos y en vertical el % de acierto. Las líneas son las medias del grupo entero. Con menos de 10 triples intentados no se clasifica.",
+    ...parte("Uso vs eficiencia", "Gráfico de los jugadores con 30 o más tiros de campo: uso en horizontal, puntos por posesión en vertical y tamaño según los minutos. Las líneas marcan el 20 % de uso y la media de puntos por posesión de todo el grupo, aunque filtres un equipo. Quien queda con poco uso y poca eficiencia aparece como «Secundario». En la aplicación cada jugador es su cara y, al pulsarla, se abre su ficha. Para ampliar: arrastra un recuadro, doble clic o los botones + y −; «Mover» desplaza la zona ampliada y «Ver todo» la quita."),
+    ...parte("Triples", "Como Uso vs eficiencia, pero solo con triples: en horizontal los intentados por 40 minutos y en vertical el % de acierto. Las líneas son las medias del grupo entero. Al pulsar una cara se abre su ficha. Con menos de 10 triples intentados no se clasifica.",
       li("Tira mucho y mete", "por encima de la media en intentos y en acierto."), li("Tira mucho y mete poco", "muchos intentos con un acierto por debajo de la media."),
       li("Tira poco y mete", "pocos intentos con buen acierto."), li("Ni tira ni mete", "por debajo de la media en las dos cosas."), li("T3A / T3I", "triples anotados e intentados."), li("T3I/40", "triples intentados por cada 40 minutos jugados.")),
     ...parte("Posiciones", "El equipo elegido sobre las cinco posiciones (1 base a 5 pívot), según la principal y la secundaria de cada ficha. Si son vecinas, la tarjeta ocupa las dos columnas; si no, va en la principal. Quien no tiene posición sale debajo.",

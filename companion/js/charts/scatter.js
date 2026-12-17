@@ -35,7 +35,7 @@ export function scatter({ puntos, ejeX, ejeY, refX, refY, cuadrantes = [], vista
     c.addEventListener("pointerenter", (ev) => { if (ev.pointerType === "mouse") ver(ev); });
     c.addEventListener("pointermove", (ev) => { if (ev.pointerType === "mouse") tip.move(ev); });
     c.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") tip.hide(); });
-    c.addEventListener("click", (ev) => { if (arrastrado) return; if (ev.pointerType !== "mouse" && matchMedia("(hover: none)").matches) { ver(ev); return; } tip.hide(); p.onclick?.(); });
+    c.addEventListener("click", (ev) => { if (arrastrado) return; if (!p.directo && ev.pointerType !== "mouse" && matchMedia("(hover: none)").matches) { ver(ev); return; } tip.hide(); p.onclick?.(); });
     return c;
   };
 
