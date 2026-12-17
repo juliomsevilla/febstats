@@ -12,7 +12,8 @@ import { radar } from "../charts/radar.js";
 import { botonCSV, nombreArchivo } from "../export.js";
 import { avanzadasFila } from "../metricas.js";
 import { partirNombre } from "../jugada-modelo.js";
-import { olvidarPayloads } from "./vinculo.js";
+import { olvidarPayloads, CTX_VACIO } from "./vinculo.js";
+import { panelRelacionado } from "./relacionado.js";
 import { conImagenes, nombreJugador, nombreEquipo, foto, refJugador, botonImagen } from "../imagenes.js";
 
 const J = { orden: { col: "puntos", dir: -1 }, ordenIdx: { col: "indice_final", dir: -1 }, ordenPJ: { col: "fecha", dir: 1 }, ordenProm: { col: "puntos_prom", dir: -1 }, ordenBox: { col: "puntos", dir: -1 }, ordenTiro: { col: "ppt", dir: -1 }, ordenUso: { col: "uso_pct", dir: -1 }, ordenT3: { col: "t3_40", dir: -1 }, zoomT3: { d: null, foco: null }, radarA: "", radarB: "", q: "", tab: "temporada", zoom: { d: null, foco: null } };
@@ -77,6 +78,10 @@ export function vistaJugadores(root, f) {
       : J.tab === "promedios" && !f.ju && !f.pa ? panelTabla("promedios", COLS_PROM, "ordenProm", "Medias por partido", "totales divididos entre los partidos jugados", f, foco, rerender, norm)
       : J.tab === "uso" ? panelTabla("uso", COLS_USO, "ordenUso", "Posesión y reparto de tiros", "uso de posesión, eficiencia y peso en los tiros del equipo", f, foco, rerender, norm)
       : J.tab === "dispersion" ? panelDispersion(f, foco, rerender) : J.tab === "triples" ? panelTriples(f, foco, rerender, norm) : J.tab === "posiciones" ? panelPosiciones(foco, rerender) : J.tab === "radar" ? panelRadar(f, foco, rerender) : panelStats(f, foco, rerender, norm)));
+  if (J.reabrir) {
+    const j = S.data.jugadores.find((x) => x.jugador_id === J.reabrir); J.reabrir = null;
+    if (j) fichaJugador(j, rerender, "config");
+  }
 }
 
 function buscador(rerender, norm) {
@@ -189,21 +194,111 @@ function panelTriples(f, foco, rerender, norm) {
     tabla({ cols, filas: vis, orden: J.ordenT3, onOrden: (o) => { J.ordenT3 = o; rerender(); }, onFila: (r) => ir({ f: { ju: jugadorKey(r.jugador, r.equipo) } }), claseFila: selClase(f), vacioTxt: "Ningún jugador coincide" }));
 }
 
-function bloquePosiciones(j, alCambiar) {
+function camposPosiciones(j, alCambiar) {
   const editable = EDITABLE() && j.jugador_id;
   const otras = posicionesDeVideo((S.data.posicionesPartido || []).filter((a) => String(a.jugador_id) === String(j.jugador_id) && S.idx.partidos.has(a.partido_id)), j.posicion, j.posicion2);
+  const vistas = otras.map((o) => `${POSICIONES[o.posicion]} (${o.partidos} ${o.partidos === 1 ? "partido" : "partidos"})`);
   const caja = h("div", { class: "ficha-pos" });
   const campo = (titulo, valor, poner) => (editable
     ? h("label", null, titulo, h("select", { "aria-label": titulo, onchange: async (ev) => { if (await poner(ev.target.value)) { alCambiar(); pintar(); } } },
         h("option", { value: "", text: "—" }), Object.entries(POSICIONES).map(([k, t]) => h("option", { value: k, selected: valor === k || null, text: t }))))
-    : h("div", null, titulo, h("b", { text: POSICIONES[valor] || "—" })));
+    : h("div", null, titulo, h("span", { text: POSICIONES[valor] || "—" })));
   const pintar = () => caja.replaceChildren(
     campo("Posición principal", j.posicion, (v) => guardarPosiciones(j, v, j.posicion2)),
     campo("Posición secundaria", j.posicion2, (v) => guardarPosiciones(j, j.posicion, v)),
-    h("div", null, "Otras vistas en vídeo", h("b", { text: otras.map((o) => `${POSICIONES[o.posicion]} (${o.partidos} ${o.partidos === 1 ? "partido" : "partidos"})`).join(", ") || "—" })));
+    // solo informa: lo que hay se puso partido a partido en el vídeo
+    h("label", null, "Otras vistas en vídeo", h("select", { "aria-label": "Otras vistas en vídeo" }, (vistas.length ? vistas : ["—"]).map((t) => h("option", { text: t })))));
   pintar();
   return caja;
 }
+
+/** Con qué números ha jugado; elegir uno lo deja como dorsal de su ficha. */
+function selectorDorsal(j, log, alCambiar) {
+  const usados = dorsalesUsados(log, (S.data.dorsalesPartido || []).filter((a) => String(a.jugador_id) === String(j.jugador_id) && S.idx.partidos.has(a.partido_id)));
+  const editable = EDITABLE() && j.jugador_id;
+  const caja = h("div", { class: "ficha-dorsales" });
+  const pintar = () => {
+    const feb = String(j.dorsal_feb ?? j.dorsal ?? ""), actual = String(j.dorsal ?? "");
+    const todos = [...usados, ...[...new Set([actual, feb])].filter((d) => d && !usados.some((u) => u.dorsal === d)).map((dorsal) => ({ dorsal, partidos: 0, video: 0 }))];
+    caja.replaceChildren(h("h3", { text: "Dorsal de la ficha" }),
+      h("div", { class: "ficha-chips", role: "radiogroup", "aria-label": "Dorsal de la ficha" }, todos.map((u) => h("label", { class: "ficha-chip" },
+        h("input", { type: "radio", name: "ficha-dorsal", value: u.dorsal, checked: u.dorsal === actual || null, disabled: !editable || null,
+          onchange: async () => { if (await guardarDorsal(j, u.dorsal)) alCambiar(); pintar(); } }),
+        h("b", { text: `#${u.dorsal}` }), h("span", { text: `${u.partidos} ${u.partidos === 1 ? "partido" : "partidos"}` }),
+        u.video ? h("small", { text: `${u.video} según tus vídeos` }) : null, u.dorsal === feb ? h("small", { text: "FEB" }) : null))));
+  };
+  pintar();
+  return caja;
+}
+
+/** Cambia el dorsal de la ficha sin cerrarla y lo pone en los datos abiertos. */
+async function guardarDorsal(j, dorsal) {
+  const feb = String(j.dorsal_feb ?? j.dorsal ?? ""), nombre = nombrePropio(j);
+  try {
+    await invoke("guardar_jugador_propio", { jugadorId: j.jugador_id, nombre: nombre.nombre || null, apellidos: nombre.apellidos || null,
+      dorsal: dorsal === feb ? null : dorsal, equipo: j.equipo, temporada: S.data.temporada });
+  } catch (x) { dialogo("No se pudo guardar", h("p", { text: String(x.message || x) })); return false; }
+  olvidarPayloads();
+  const D = S.completo || S.data;
+  for (const x of [...D.jugadores, ...D.partidosJugador]) {
+    if (x.equipo !== j.equipo || x.jugador !== j.jugador) continue;
+    x.dorsal_feb ??= x.dorsal;
+    if (x.dorsal_partido == null) x.dorsal = dorsal;
+  }
+  j.dorsal_feb ??= feb; j.dorsal = dorsal;
+  return true;
+}
+
+function tirosEnNumeros(j) {
+  const fila = (tipo, k) => ({ tipo, a: j[`${k}_aciertos`], i: j[`${k}_intentos`], pct: j[`${k}_pct`], pj: j.partidos ? (j[`${k}_intentos`] || 0) / j.partidos : null });
+  return tabla({ cols: [{ key: "tipo", label: "Tiro" }, { key: "a", label: "Anotados", num: true }, { key: "i", label: "Intentados", num: true },
+    { key: "pct", label: "Acierto", num: true, fmt: fpct }, { key: "pj", label: "Intentos/PJ", num: true, fmt: f1 }],
+  filas: [fila("De 2", "t2"), fila("Triples", "t3"), fila("De campo", "tc"), fila("Libres", "tl")], orden: { col: "tipo", dir: 0 }, onOrden: () => {} });
+}
+
+export function fichaJugador(j, alCerrar, inicial = "resumen") {
+  let cambiado = false, tab = inicial, d;
+  const cambiar = () => { cambiado = true; pintarCabecera(); };
+  const tiros = S.data.tiros.filter((t) => t.equipo === j.equipo && t.jugador === j.jugador), key = jugadorKey(j.jugador, j.equipo);
+  const log = S.data.partidosJugador.filter((r) => r.equipo === j.equipo && r.jugador === j.jugador).map((r) => ({ ...r, p: S.idx.partidos.get(r.partido_id) })).sort((a, b) => (a.p?.fecha || "").localeCompare(b.p?.fecha || ""));
+  const editable = EDITABLE() && j.jugador_id;
+  const ref = refJugador(j.jugador, j.equipo, j.jugador_id);
+  const cabecera = h("div", { class: "ficha-cab" });
+  const pintarCabecera = () => cabecera.replaceChildren(
+    conImagenes ? foto(ref, "cara enorme") : "",
+    h("b", { class: "ficha-num", text: `#${j.dorsal ?? "?"}` }),
+    h("div", { class: "ficha-quien" }, h("span", { text: POSICIONES[j.posicion] || "Sin posición" }), j.perfil ? h("span", { class: "pill", text: j.perfil }) : null));
+  pintarCabecera();
+
+  const vistas = {
+    resumen: () => h("div", { class: "kpis" }, kpi("Partidos", j.partidos), kpi("Puntos/PJ", f1(j.puntos_prom)), kpi("Rebotes/PJ", f1(j.reb_tot_prom)), kpi("Asistencias/PJ", f1(j.asistencias_prom)), kpi("TC%", fpct(j.tc_pct)),
+      kpi("Valoración/PJ", f1(j.valoracion_prom)), kpi("Índice de Versatilidad", idx100(j) == null ? "—" : f1(idx100(j)), { nota: AYUDA.indice_final }), kpi("TS%", fpct(ts100(j)), { nota: AYUDA.ts_pct }), kpi("Uso (USG%)", fpct(j.uso_pct), { nota: AYUDA.uso_pct })),
+    tiro: () => h("div", { class: "ficha-tiro" },
+      h("div", { class: "grid dos" },
+        h("div", null, tiros.length ? mapaCancha({ tiros, modo: "zonas", tamano: "mini" }).el : vacioMsg("Sin tiros registrados")),
+        h("div", null, tirosEnNumeros(j), h("button", { type: "button", class: "btn", onclick: () => { d.close(); ir({ view: "tiros", f: { ju: key } }); } }, "Ver su mapa de tiros completo"))),
+      h("h3", { text: "Partido a partido" }),
+      tabla({ cols: [T("f", "Fecha", { val: (r) => r.p?.fecha || "", render: (r) => fechaCorta(r.p?.fecha) }), T("rival", "Rival", { val: (r) => (r.p ? (r.p.equipo_local === j.equipo ? r.p.equipo_visitante : r.p.equipo_local) : "") }),
+        T("minutos", "Min", { num: true }), T("puntos", "Pts", { num: true }), T("reb_tot", "Reb", { num: true }), T("asistencias", "Ast", { num: true }), T("faltas_cometidas", "Fal", { num: true, render: (r) => (r.faltas_cometidas >= 5 ? h("span", { class: "fal-excl", title: "5 faltas: excluido" }, `${r.faltas_cometidas} · excl.`) : String(r.faltas_cometidas ?? "—")) }), T("valoracion", "Val", { num: true })],
+      filas: log, orden: { col: "f", dir: 1 }, onOrden: () => {} })),
+    config: () => {
+      const dorsales = selectorDorsal(j, log, () => { cambiar(); const i = propios?.querySelector("[name=dorsal]"); if (i) i.value = j.dorsal ?? ""; });
+      const propios = editable ? formularioPropios(j, d, () => { cambiar(); pintar(); }) : null;
+      const ficheroFoto = conImagenes ? botonImagen(ref, "Cambiar foto", pintarCabecera) : null;
+      return h("div", { class: "ficha-datos" }, ficheroFoto ? h("div", { class: "nt-acciones" }, ficheroFoto) : null, propios, camposPosiciones(j, cambiar), dorsales);
+    },
+    contacto: () => panelContacto(j),
+    notas: () => panelNotas(j),
+  };
+  const pestanas = [["resumen", "Resumen"], ["tiro", "Tiro y partidos"], ["config", "Configuración"], ...(editable ? [["contacto", "Contacto"]] : []), ...(conImagenes ? [["notas", "Notas"]] : [])];
+  const zona = h("div", { class: "ficha" });
+  const pintar = () => zona.replaceChildren(cabecera,
+    tabsBar(pestanas, tab, (v) => { tab = v; pintar(); }), vistas[tab]());
+  pintar();
+  d = dialogo(j.jugador, zona, `${j.equipo}${j.jugador_feb ? ` · FEB: ${j.jugador_feb}` : ""}`);
+  d.addEventListener("close", () => { if (cambiado) alCerrar?.(); }, { once: true });
+}
+
 
 // Ejes del radar: [etiqueta, valor(j), formato, mayor_es_mejor]. Cada eje se normaliza entre el peor (0) y el mejor (1) jugador con muestra suficiente.
 const p40 = (k) => (j) => (j.minutos_total > 0 ? (j[k] / j.minutos_total) * 40 : null);
@@ -319,7 +414,7 @@ function explicacion() {
     ...parte("Ficha del jugador", "",
       li("Posición principal y secundaria", "se eligen en la ficha; la principal sale puesta por defecto en el vídeo."),
       li("Otras vistas en vídeo", "posiciones puestas en algún partido desde el vídeo que no son ninguna de las dos."),
-      li("Dorsales con los que ha jugado", "partidos con cada número, según el acta y los números puestos en el vídeo. «Usar en la ficha» lo deja como su dorsal.")),
+      li("Dorsal de la ficha", "cada número con los partidos jugados con él, según el acta y los números puestos en el vídeo; el que elijas queda como su dorsal.")),
     ...parte("Radar", "Compara a un jugador con otro o con la media en puntos, rebotes, asistencias y robos por 40 minutos, TS%, uso y puntos por posesión. Cada eje va del valor más bajo (centro) al más alto (borde) entre los jugadores con 150 minutos o más (o con más de la mitad de los minutos habituales, si se ha jugado poco). Más uso no significa ser mejor: léelo junto a los puntos por posesión."),
     ...parte("Índice de Versatilidad (0-100)", "Combina tres bloques, cada uno comparado por percentil con el resto de jugadores del grupo (100 = el mejor, 50 = en la media):",
       li("Producción (40 %)", "la valoración de la FEB por 40 minutos (columna Producción/40), para no penalizar a quien juega menos."),
@@ -331,67 +426,71 @@ function explicacion() {
     h("p", { class: "claro", text: "Con menos de 150 minutos en la temporada no se asigna perfil: sus cifras por 40 minutos son poco fiables." }));
 }
 
-export function fichaJugador(j, alCerrar) {
-  let cambiado = false;
-  const tiros = S.data.tiros.filter((t) => t.equipo === j.equipo && t.jugador === j.jugador), key = jugadorKey(j.jugador, j.equipo);
-  const log = S.data.partidosJugador.filter((r) => r.equipo === j.equipo && r.jugador === j.jugador).map((r) => ({ ...r, p: S.idx.partidos.get(r.partido_id) })).sort((a, b) => (a.p?.fecha || "").localeCompare(b.p?.fecha || ""));
-  const cabecera = conImagenes ? h("div", { class: "ficha-foto" }) : null;
-  const pintarFoto = () => cabecera?.replaceChildren(foto(refJugador(j.jugador, j.equipo, j.jugador_id), "cara enorme"), botonImagen(refJugador(j.jugador, j.equipo, j.jugador_id), "Cambiar foto", pintarFoto) || "");
-  pintarFoto();
-  const cuerpo = h("div", { style: { display: "grid", gap: "16px" } }, h("div", { class: "ficha-cab" }, cabecera, bloqueDorsales(j, log, () => d)), bloquePosiciones(j, () => { cambiado = true; }),
-    h("div", { class: "kpis" }, kpi("Partidos", j.partidos), kpi("Puntos/PJ", f1(j.puntos_prom)), kpi("Rebotes/PJ", f1(j.reb_tot_prom)), kpi("Asistencias/PJ", f1(j.asistencias_prom)), kpi("TC%", fpct(j.tc_pct)),
-      kpi("Valoración/PJ", f1(j.valoracion_prom)), kpi("Índice de Versatilidad", idx100(j) == null ? "—" : f1(idx100(j)), { nota: AYUDA.indice_final }), kpi("Perfil", j.perfil || "—"), kpi("TS%", fpct(ts100(j)), { nota: AYUDA.ts_pct }), kpi("Uso (USG%)", fpct(j.uso_pct), { nota: AYUDA.uso_pct })),
-    h("div", { class: "grid dos" },
-      h("div", null, h("h2", { text: "Zonas de tiro", style: { fontSize: "15px", marginBottom: "10px" } }), tiros.length ? mapaCancha({ tiros, modo: "zonas", tamano: "mini" }).el : vacioMsg("Sin tiros registrados")),
-      h("div", null, h("h2", { text: "Partido a partido", style: { fontSize: "15px", marginBottom: "10px" } }),
-        tabla({ cols: [T("f", "Fecha", { val: (r) => r.p?.fecha || "", render: (r) => fechaCorta(r.p?.fecha) }), T("rival", "Rival", { val: (r) => (r.p ? (r.p.equipo_local === j.equipo ? r.p.equipo_visitante : r.p.equipo_local) : "") }),
-          T("minutos", "Min", { num: true }), T("puntos", "Pts", { num: true }), T("reb_tot", "Reb", { num: true }), T("asistencias", "Ast", { num: true }), T("faltas_cometidas", "Fal", { num: true, render: (r) => (r.faltas_cometidas >= 5 ? h("span", { class: "fal-excl", title: "5 faltas: excluido" }, `${r.faltas_cometidas} · excl.`) : String(r.faltas_cometidas ?? "—")) }), T("valoracion", "Val", { num: true })],
-          filas: log, orden: { col: "f", dir: 1 }, onOrden: () => {} }))),
-    null);
-  const editable = (MODO === "nativo" || MODO === "remoto") && j.jugador_id;
-  let d;
-  d = dialogo(j.jugador, cuerpo, `${j.equipo} · #${j.dorsal ?? "?"}${j.perfil ? " · " + j.perfil : ""}${j.jugador_feb ? ` · FEB: ${j.jugador_feb}` : ""}`, [
-    h("button", { type: "button", class: "btn primario", onclick: () => { d.close(); ir({ view: "tiros", f: { ju: key } }); } }, "Ver su mapa de tiros completo"),
-    editable ? h("button", { type: "button", class: "btn", onclick: () => editarPropios(j, d) }, "Editar nombre y dorsal") : null]);
-  d.addEventListener("close", () => { if (cambiado) alCerrar?.(); }, { once: true });
-}
-
-/** Nombre vacío = el de la FEB. `dorsal` vacío o igual al de la FEB = el de la FEB. */
-async function guardarPropios(j, dlg, { nombre, apellidos, dorsal }) {
-  const feb = j.jugador_feb || j.jugador;
-  try {
-    const completo = `${(nombre || "").trim()} ${(apellidos || "").trim()}`.trim(), deFeb = !completo || completo === feb;
-    await invoke("guardar_jugador_propio", { jugadorId: j.jugador_id, nombre: deFeb ? null : nombre, apellidos: deFeb ? null : apellidos,
-      dorsal: dorsal && dorsal !== String(j.dorsal_feb ?? j.dorsal ?? "") ? dorsal : null, equipo: j.equipo, temporada: S.data.temporada });
-    const nuevo = deFeb ? feb : completo;
-    olvidarPayloads();
-    const f = leerHash().f; dlg.close(); S.data = null;
-    ir({ f: { ju: f.ju === jugadorKey(j.jugador, j.equipo) ? jugadorKey(nuevo, j.equipo) : f.ju } });
-  } catch (x) { dialogo("No se pudo guardar", h("p", { text: String(x.message || x) })); }
-}
-
 const nombrePropio = (j) => (!j.jugador_feb ? { nombre: "", apellidos: "" } : j.apellidos ? { nombre: j.jugador.slice(0, -j.apellidos.length).trim(), apellidos: j.apellidos } : partirNombre(j.jugador));
 
-function bloqueDorsales(j, log, dlg) {
-  const usados = dorsalesUsados(log, (S.data.dorsalesPartido || []).filter((a) => String(a.jugador_id) === String(j.jugador_id) && S.idx.partidos.has(a.partido_id)));
-  if (!usados.length) return null;
-  const editable = (MODO === "nativo" || MODO === "remoto") && j.jugador_id;
-  return h("div", { class: "ficha-dorsales" }, h("h2", { text: "Dorsales con los que ha jugado", style: { fontSize: "15px", marginBottom: "6px" } }),
-    usados.map((u) => h("div", { class: "vid-pos-fila" },
-      h("span", { text: `#${u.dorsal} · ${u.partidos} ${u.partidos === 1 ? "partido" : "partidos"}${u.video ? ` (${u.video} según tus vídeos)` : ""}` }),
-      u.dorsal === String(j.dorsal) ? h("span", { class: "vid-ayuda", text: "En su ficha" })
-        : editable ? h("button", { type: "button", class: "btn peq", onclick: () => guardarPropios(j, dlg(), { ...nombrePropio(j), dorsal: u.dorsal }) }, "Usar en la ficha") : null)),
-    h("p", { class: "vid-ayuda", text: `Dorsal en la FEB: #${j.dorsal_feb ?? j.dorsal ?? "?"}` }));
+/** Nombre y dorsal propios: se guardan por id de la FEB, así que las descargas nuevas no los pisan. Vacío = el de la FEB. */
+async function guardarPropios(j, dlg, { nombre, apellidos, dorsal }, alCambiar) {
+  const feb = j.jugador_feb || j.jugador, dorsalFeb = String(j.dorsal_feb ?? j.dorsal ?? "");
+  const completo = `${(nombre || "").trim()} ${(apellidos || "").trim()}`.trim(), deFeb = !completo || completo === feb;
+  const nuevo = deFeb ? feb : completo;
+  // sin cambio de nombre no hace falta recargar los datos ni cerrar la ficha
+  if (nuevo === j.jugador) { if (await guardarDorsal(j, dorsal || dorsalFeb)) alCambiar(); return; }
+  try {
+    await invoke("guardar_jugador_propio", { jugadorId: j.jugador_id, nombre: deFeb ? null : nombre, apellidos: deFeb ? null : apellidos,
+      dorsal: dorsal && dorsal !== dorsalFeb ? dorsal : null, equipo: j.equipo, temporada: S.data.temporada });
+  } catch (x) { dialogo("No se pudo guardar", h("p", { text: String(x.message || x) })); return; }
+  olvidarPayloads();
+  const f = leerHash().f; J.reabrir = j.jugador_id; dlg.close(); S.data = null;
+  ir({ f: { ju: f.ju === jugadorKey(j.jugador, j.equipo) ? jugadorKey(nuevo, j.equipo) : f.ju } });
 }
 
-/** Nombre y dorsal propios: se guardan por id de la FEB, así que las descargas nuevas no los pisan. */
-function editarPropios(j, dlg) {
+function formularioPropios(j, dlg, alCambiar) {
   const partes = j.apellidos ? { nombre: j.jugador.slice(0, -j.apellidos.length).trim(), apellidos: j.apellidos } : partirNombre(j.jugador);
-  const nombre = h("input", { type: "text", value: partes.nombre, style: { width: "100%" } }), apellidos = h("input", { type: "text", value: partes.apellidos, style: { width: "100%" } }), dorsal = h("input", { type: "text", value: j.dorsal ?? "", inputmode: "numeric", maxlength: 2, style: { width: "6rem" } });
-  const guardar = (vacio) => guardarPropios(j, dlg, { nombre: vacio ? "" : nombre.value, apellidos: vacio ? "" : apellidos.value,
-    dorsal: vacio ? "" : dorsal.value.trim() });
-  dialogo("Nombre y dorsal", h("div", { class: "nt-form" },
-    h("p", { text: `En la FEB: ${j.jugador_feb || j.jugador}. Se verá así en toda la app; los datos de la FEB no se tocan.` }),
-    h("label", null, "Nombre ", nombre), h("label", null, "Apellidos ", apellidos), h("label", null, "Dorsal ", dorsal), h("p", { class: "vid-ayuda", text: `El dorsal vale solo para ${j.equipo} en la temporada ${S.data.temporada}; el resto de datos, para cualquier equipo y año.` }),
-    h("div", { class: "nt-acciones" }, h("button", { type: "button", class: "btn fantasma", onclick: () => guardar(true) }, "Volver al nombre y dorsal de la FEB"), h("button", { type: "button", class: "btn primario", onclick: () => guardar(false) }, "Guardar"))));
+  const campo = (name, valor, extra = {}) => h("input", { type: "text", name, value: valor, ...extra });
+  const nombre = campo("nombre", partes.nombre), apellidos = campo("apellidos", partes.apellidos), dorsal = campo("dorsal", j.dorsal ?? "", { inputmode: "numeric", maxlength: 2 });
+  const guardar = (vacio) => guardarPropios(j, dlg, { nombre: vacio ? "" : nombre.value, apellidos: vacio ? "" : apellidos.value, dorsal: vacio ? "" : dorsal.value.trim() }, alCambiar);
+  return h("div", { class: "nt-form" },
+    h("div", { class: "ficha-campos" }, h("label", null, "Nombre", nombre), h("label", null, "Apellidos", apellidos), h("label", null, "Dorsal", dorsal)),
+    h("p", { class: "vid-ayuda", text: `En la FEB: ${j.jugador_feb || j.jugador}. El dorsal vale solo para ${j.equipo} en la temporada ${S.data.temporada}; el nombre, para cualquier equipo y año.` }),
+    h("div", { class: "nt-acciones" }, h("button", { type: "button", class: "btn fantasma", onclick: () => guardar(true) }, "Volver al nombre y dorsal de la FEB"), h("button", { type: "button", class: "btn primario", onclick: () => guardar(false) }, "Guardar nombre y dorsal")));
+}
+
+const CAMPOS_CONTACTO = [["telefono", "Teléfono", "tel"], ["email", "Correo electrónico", "email"], ["direccion", "Dirección"], ["cp", "Código postal"], ["localidad", "Localidad"], ["provincia", "Provincia"],
+  ["redes", "Redes sociales"], ["representante", "Representante o tutor"], ["representante_telefono", "Teléfono del representante", "tel"], ["representante_email", "Correo del representante", "email"], ["observaciones", "Observaciones", "area"]];
+
+/** Datos de contacto para scouting: solo en usuario.db, no salen en el paquete para iPad ni llegan al asistente. */
+function panelContacto(j) {
+  const caja = h("div", { class: "nt-form" }, h("p", { class: "nt-vacio", text: "Cargando…" }));
+  invoke("leer_contacto", { jugadorId: j.jugador_id }).then((datos) => {
+    const campos = CAMPOS_CONTACTO.map(([k, t, tipo]) => {
+      const el = tipo === "area" ? h("textarea", { name: k, rows: 4 }) : h("input", { type: tipo || "text", name: k, autocomplete: "off" });
+      el.value = datos?.[k] || "";
+      return [k, el, h("label", { class: tipo === "area" || k === "direccion" ? "ancho" : null }, t, el)];
+    });
+    const aviso = h("small", { role: "status" });
+    const guardar = async () => {
+      try { await invoke("guardar_contacto", { jugadorId: j.jugador_id, datos: Object.fromEntries(campos.map(([k, el]) => [k, el.value])) }); aviso.textContent = "Guardado."; }
+      catch (x) { aviso.textContent = String(x.message || x); }
+    };
+    caja.replaceChildren(h("div", { class: "ficha-campos", oninput: () => { aviso.textContent = "Cambios sin guardar"; } }, campos.map((c) => c[2])),
+      h("div", { class: "nt-acciones" }, aviso, h("button", { type: "button", class: "btn primario", onclick: guardar }, "Guardar contacto")));
+  }).catch((x) => caja.replaceChildren(h("p", { class: "nt-vacio", text: String(x.message || x) })));
+  return caja;
+}
+
+/** Notas vinculadas a este jugador y alta rápida de una nueva. */
+function panelNotas(j) {
+  const lista = h("div"), texto = h("textarea", { rows: 3, placeholder: "Nueva nota sobre este jugador…", "aria-label": "Nueva nota" }), aviso = h("small", { role: "status" });
+  const ctx = { jugador: j.jugador_id || j.jugador, jugador_txt: j.jugador };
+  const pintar = () => panelRelacionado({ ctx }, { titulo: "", tipos: ["nota"] }).then((el) => lista.replaceChildren(el.querySelector(".rel-item") ? el : h("p", { class: "nt-vacio", text: "Todavía no hay notas de este jugador." })));
+  pintar();
+  const guardar = async () => {
+    const t = texto.value.trim(); if (!t) return;
+    const s = new Date().toLocaleString("sv-SE") + "." + String(Date.now() % 1000).padStart(3, "0"), sello = s.replace(/:/g, "");
+    const g = S.grupos.find((x) => x.db === S.db), e = S.data.clasificacion.find((c) => c.equipo === j.equipo);
+    const meta = { ...CTX_VACIO, ...ctx, temporada: S.data.temporada, grupo: String(g?.grupo || "").replace(/"/g, ""), equipo: e?.equipo_id || j.equipo, equipo_txt: j.equipo, titulo: t.split("\n")[0].slice(0, 60), creada: sello };
+    try { await invoke("notas_crear", { meta, contenido: t, sello }); texto.value = ""; aviso.textContent = "Nota guardada."; pintar(); }
+    catch (x) { aviso.textContent = String(x.message || x); }
+  };
+  return h("div", { class: "nt-form" }, lista, MODO === "nativo" || MODO === "remoto" ? [texto, h("div", { class: "nt-acciones" }, aviso, h("button", { type: "button", class: "btn primario", onclick: guardar }, "Guardar nota"))] : null);
 }

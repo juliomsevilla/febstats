@@ -42,7 +42,7 @@ export function vistaEquipo(root, f) {
   const foco = equipoEnFoco(f), D = S.data;
   const rerender = () => vistaEquipo(root, f);
   root.replaceChildren(h("div", { class: "titulo" }, h("h1", null, foco && conImagenes ? foto(refEquipo(foco), "escudo grande") : null, foco && conImagenes ? camisetaSubida(foco) : null, foco || "Visión general del grupo"),
-    h("p", { text: foco ? "Resultados, progresión y rendimiento de la temporada" : "Clasificación y datos globales. Selecciona un equipo para ver su detalle." }), foco ? botonImagen(refEquipo(foco), "Cambiar escudo", rerender) : null, foco ? botonImagen(refCamiseta(foco), "Añadir camiseta", rerender, "Quitar camiseta") : null));
+    foco ? null : h("p", { text: "Clasificación y datos globales. Selecciona un equipo para ver su detalle." }), foco ? botonImagen(refEquipo(foco), "Cambiar escudo", rerender) : null, foco ? botonImagen(refCamiseta(foco), "Añadir camiseta", rerender, "Quitar camiseta") : null));
   if (!D.partidos.length) { root.append(vacioMsg("Aún no hay partidos", "Extrae la temporada para ver datos aquí.")); return; }
 
   let kpis;
