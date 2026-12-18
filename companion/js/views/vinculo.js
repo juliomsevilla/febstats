@@ -84,5 +84,12 @@ export async function formulario({ titulo, inicial = {}, textoBoton, conTitulo, 
   return d;
 }
 
+const dos = (n) => String(n).padStart(2, "0");
+/** Título por defecto de una nota: «<prefijo> <equipo, jugador, partido> · AAAA-MM-DD HH:MM:SS». */
+export function tituloAuto(prefijo, m, d = new Date()) {
+  const f = `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(d.getMinutes())}:${dos(d.getSeconds())}`;
+  const sobre = [m.equipo_txt, m.jugador_txt, m.partido_txt].filter(Boolean).join(", ");
+  return `${prefijo}${sobre ? " " + sobre : ""} · ${f}`;
+}
 /** Chips de texto de la vinculación («2025 · D-B», equipo, jugador, partido). */
 export const chipsDe = (m) => [m.temporada ? `${m.temporada}${m.grupo ? " · " + m.grupo : ""}` : "General", m.equipo_txt, m.jugador_txt, m.partido_txt].filter(Boolean);

@@ -11,8 +11,9 @@ import { scatter } from "../charts/scatter.js";
 import { radar } from "../charts/radar.js";
 import { botonCSV, nombreArchivo } from "../export.js";
 import { avanzadasFila } from "../metricas.js";
+import { tsPct } from "../escalas.js";
 import { partirNombre } from "../jugada-modelo.js";
-import { olvidarPayloads, CTX_VACIO } from "./vinculo.js";
+import { olvidarPayloads, CTX_VACIO, tituloAuto } from "./vinculo.js";
 import { panelRelacionado } from "./relacionado.js";
 import { conImagenes, nombreJugador, nombreEquipo, foto, refJugador, botonImagen } from "../imagenes.js";
 
@@ -23,7 +24,7 @@ const celdaIdx = (r) => (idx100(r) == null ? h("span", { class: "pill", title: "
   : h("span", { class: "idx" }, h("b", { text: f1(idx100(r)) }), h("span", { class: "barra" }, h("i", { style: { width: idx100(r) + "%" } }))));
 const perfil = (r) => (r.perfil ? h("span", { class: "pill", text: r.perfil }) : "—");
 
-const ts100 = (r) => (r.ts_pct == null ? null : r.ts_pct * 100);
+const ts100 = (r) => tsPct(r.ts_pct);
 const porPJ = (k) => (r) => (r.partidos ? (r[k] ?? 0) / r.partidos : null);
 const BASE = [
   T("jugador", "Jugador", { render: nombreJugador }), T("equipo", "Equipo", { render: (r) => nombreEquipo(r.equipo, r) }), T("dorsal", "#", { sec: true, num: true, val: (r) => parseInt(r.dorsal, 10) || 0, fmt: null, render: (r) => r.dorsal ?? "—" }),
@@ -290,7 +291,7 @@ export function fichaJugador(j, alCerrar, inicial = "resumen") {
     contacto: () => panelContacto(j),
     notas: () => panelNotas(j),
   };
-  const pestanas = [["resumen", "Resumen"], ["tiro", "Tiro y partidos"], ["config", "Configuración"], ...(editable ? [["contacto", "Contacto"]] : []), ...(conImagenes ? [["notas", "Notas"]] : [])];
+  const pestanas = [["resumen", "Resumen"], ["tiro", "Tiro y partidos"], ["config", "Configuración"], ...(editable && MODO === "nativo" ? [["contacto", "Contacto"]] : []), ...(conImagenes ? [["notas", "Notas"]] : [])];
   const zona = h("div", { class: "ficha" });
   const pintar = () => zona.replaceChildren(cabecera,
     tabsBar(pestanas, tab, (v) => { tab = v; pintar(); }), vistas[tab]());
@@ -303,7 +304,7 @@ export function fichaJugador(j, alCerrar, inicial = "resumen") {
 // Ejes del radar: [etiqueta, valor(j), formato, mayor_es_mejor]. Cada eje se normaliza entre el peor (0) y el mejor (1) jugador con muestra suficiente.
 const p40 = (k) => (j) => (j.minutos_total > 0 ? (j[k] / j.minutos_total) * 40 : null);
 const EJES_JUG = [["Puntos/40", p40("puntos"), f1], ["Rebotes/40", p40("reb_tot"), f1], ["Asist./40", p40("asistencias"), f1], ["Robos/40", p40("recuperaciones"), f1],
-  ["TS%", (j) => (j.ts_pct == null ? null : j.ts_pct * 100), fpct], ["Uso", (j) => j.uso_pct, fpct], ["Pts/pos", (j) => j.pp_pos, f2]];
+  ["TS%", (j) => tsPct(j.ts_pct), fpct], ["Uso", (j) => j.uso_pct, fpct], ["Pts/pos", (j) => j.pp_pos, f2]];
 const AYUDA_EJE = {
   "Puntos/40": "Puntos anotados por cada 40 minutos jugados (un partido completo), para no penalizar a quien juega menos.",
   "Rebotes/40": "Rebotes totales (defensivos + ofensivos) por cada 40 minutos jugados.",
@@ -365,7 +366,7 @@ function panelStats(f, foco, rerender, norm) {
       ["T2", fr(l.t2_aciertos, l.t2_intentos)], ["T3", fr(l.t3_aciertos, l.t3_intentos)], ["TL", fr(l.tl_aciertos, l.tl_intentos)], ["Valoración", l.valoracion], ["+/-", l.mas_menos], ["TS%", fpct(avanzadasFila(D, l).ts_partido)], ["Uso", fpct(avanzadasFila(D, l).uso_partido)]];
     return h("div", null, h("h2", null, conImagenes ? foto(refJugador(nom, eq), "cara grande") : null, `${nom} (${eq}) — vs ${riv}`), h("div", { class: "kpis" }, c.map(([a, b]) => kpi(a, b))));
   }
-  if (f.ju) { // un jugador: partido a partido
+  if (f.ju && J.tab !== "temporada") { // un jugador: partido a partido (Totales sigue mostrando la fila de temporada, con él resaltado)
     const nom = nombreDeKey(f.ju), eq = equipoDeKey(f.ju), pe = partidosDeEquipo(eq);
     const filas = D.partidosJugador.filter((r) => r.jugador === nom && r.equipo === eq).map((r) => { const p = pe.find((x) => x.partido_id === r.partido_id); return { ...conAvanzadas(r), rival: p?.rival || r.partido_id, fecha: p?.fecha || "", resultado: p?.resultado || "" }; });
     const cols = [T("fecha", "Fecha", { val: (r) => r.fecha, render: (r) => fechaCorta(r.fecha) }), T("rival", "Rival"), T("resultado", "Res."), ...COLS_BOX.slice(2)];
@@ -382,6 +383,7 @@ function panelStats(f, foco, rerender, norm) {
   const filas = pool(foco, norm);
   const colsE = foco ? COLS_TEMP.filter((c) => c.key !== "equipo") : COLS_TEMP;
   return h("div", null, h("h2", null, `${foco ? foco + " — jugadores" : "Jugadores — todo el grupo"} (${filas.length})`, h("span", { style: { flex: 1 } }), buscador(rerender, norm),
+    f.ju ? h("button", { type: "button", class: "btn", onclick: () => fichaJugador(D.jugadores.find((j) => jugadorKey(j.jugador, j.equipo) === f.ju), rerender) }, "Ver ficha") : null,
     botonCSV({ cols: colsE, filas, orden: J.orden, nombre: nombreArchivo("estadisticas_jugadores", foco, S.data.temporada) })),
     tabla({ cols: foco ? COLS_TEMP.filter((c) => c.key !== "equipo") : COLS_TEMP, filas, orden: J.orden, onOrden: (o) => { J.orden = o; rerender(); }, onFila: (r) => ir({ f: { ju: jugadorKey(r.jugador, r.equipo) } }), claseFila: selClase(f), vacioTxt: "Ningún jugador coincide" }),
     nota(filas.filter((x) => x.muestra_insuficiente).length));
@@ -392,7 +394,7 @@ function explicacion() {
   const parte = (titulo, texto, ...items) => [h("h3", { text: titulo }), texto ? h("p", { text: texto }) : null, items.length ? h("ul", null, items) : null];
   return h("div", { class: "explica" },
     h("h2", { text: "Qué significa cada cosa" }),
-    h("p", { text: "«El grupo» es lo que estás viendo: un grupo o, si eliges toda la categoría, la categoría entera. Al filtrar un jugador, Totales pasa a mostrar sus partidos; al filtrar un partido, su acta. Pulsa un jugador para filtrarlo." }),
+    h("p", { text: "«El grupo» es lo que estás viendo: un grupo o, si eliges toda la categoría, la categoría entera. Al filtrar un jugador, Totales lo resalta en la tabla y Por partido muestra sus partidos; al filtrar un partido, su acta. Pulsa un jugador para filtrarlo." }),
     ...parte("Totales y Por partido", "Totales suma toda la temporada; Por partido divide esos totales entre los partidos jugados.",
       li("PJ, Min, Pts", "partidos, minutos y puntos."), li("Reb, Ast, Rec, Per", "rebotes, asistencias, recuperaciones y pérdidas."), li("Val", AYUDA.valoracion),
       li("TC% / T2% / T3% / TL%", "acierto en tiros de campo, de 2, triples y libres."), li("TS%", "true shooting: puntos / (2 × (tiros de campo + 0,44 × tiros libres))."),
@@ -488,7 +490,7 @@ function panelNotas(j) {
     const t = texto.value.trim(); if (!t) return;
     const s = new Date().toLocaleString("sv-SE") + "." + String(Date.now() % 1000).padStart(3, "0"), sello = s.replace(/:/g, "");
     const g = S.grupos.find((x) => x.db === S.db), e = S.data.clasificacion.find((c) => c.equipo === j.equipo);
-    const meta = { ...CTX_VACIO, ...ctx, temporada: S.data.temporada, grupo: String(g?.grupo || "").replace(/"/g, ""), equipo: e?.equipo_id || j.equipo, equipo_txt: j.equipo, titulo: t.split("\n")[0].slice(0, 60), creada: sello };
+    const meta = { ...CTX_VACIO, ...ctx, temporada: S.data.temporada, grupo: String(g?.grupo || "").replace(/"/g, ""), equipo: e?.equipo_id || j.equipo, equipo_txt: j.equipo, titulo: tituloAuto("Nota sobre", { jugador_txt: j.jugador }), creada: sello };
     try { await invoke("notas_crear", { meta, contenido: t, sello }); texto.value = ""; aviso.textContent = "Nota guardada."; pintar(); }
     catch (x) { aviso.textContent = String(x.message || x); }
   };

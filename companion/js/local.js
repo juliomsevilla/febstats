@@ -4,6 +4,7 @@
 // Implementa los mismos comandos que la app de escritorio, así las vistas no distinguen el modo.
 
 import { describir, normalizar } from "./jugada-modelo.js";
+import { tsPct } from "./escalas.js";
 
 // ---------- utilidades ----------
 const slug = (t) => String(t || "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
@@ -186,7 +187,7 @@ HERRAMIENTAS.push(
 const SISTEMA = "Eres el asistente de análisis de un entrenador de baloncesto español. Respondes SIEMPRE en español, con datos reales de las herramientas: nunca inventes cifras. Hay datos de varias competiciones, grupos y temporadas a la vez: si la pregunta no precisa cuál, usa listar_datos y busca en todos (o pregunta cuál si es ambiguo), e indica siempre la temporada/grupo de cada dato. Los datos vienen de la FEB (estadística de partido y mapa de tiros, con el reloj de cada tiro: para secuencias de juego como «qué hace el rival tras un triple» usa tras_evento; solo hay tiros de campo, sin tiros libres, ni quintetos ni cambios). Si piden un gráfico, mapa de tiros, ranking o evolución, usa las herramientas grafico_ranking, grafico_evolucion, grafico_tiros o crear_grafico: la app los DIBUJA de verdad; nunca dibujes con texto o ASCII y no copies cifras inventadas (crear_grafico solo con cifras ya obtenidas de otras herramientas). No tienes acceso al vídeo ni a imágenes, solo a texto y cifras. Reglas FIBA 2026 (vigentes desde el 1-10-2026) por si hacen falta: 4 cuartos de 10 min y prórrogas de 5; tiempos muertos 2 en la 1.ª parte, 3 en la 2.ª (máx. 2 en los últimos 2:00 del 4.º) y 1 por prórroga; posesión de 24 s que pasa a 14 s tras balón en el aro o saque en campo contrario por falta/violación del rival; 8 s para pasar a campo contrario; 5 faltas = excluido; a la 4.ª falta de equipo en un cuarto, las siguientes personales dan 2 tiros libres; ya no existe la falta antideportiva: hay falta disruptiva y flagrante, técnicas de categoría 1 y 2, y falta en saque en los últimos 2:00; clasificación 2 puntos victoria, 1 derrota, 0 incomparecencia (20-0), con desempate entre empatados por los partidos entre ellos. Sé concreto y útil para tomar decisiones de entrenador; usa listas cortas y tablas markdown cuando comparen cifras. El entrenador también tiene un playbook de jugadas dibujadas: él llama «tácticas» a esos dibujos y «jugadas» a los recortes de vídeo; consúltalo con jugadas_playbook cuando pregunte por sus tácticas o por lo que ejecuta un equipo o jugador.";
 
 const CAMPOS_J = ["jugador", "equipo", "partidos", "puntos_prom", "reb_tot_prom", "asistencias_prom", "recuperaciones_prom", "perdidas_prom", "valoracion_prom", "t2_pct", "t3_pct", "tl_pct", "tc_pct", "ts_pct", "uso_pct", "pp_pos", "ppt", "rol", "perfil", "indice_final", "minutos_total", "puntos"];
-const compacto = (j, g) => { const o = { temporada: g.temporada, grupo: g.grupo, competicion: g.competicion }; for (const k of CAMPOS_J) if (j[k] != null) o[k] = j[k]; return o; };
+const compacto = (j, g) => { const o = { temporada: g.temporada, grupo: g.grupo, competicion: g.competicion }; for (const k of CAMPOS_J) if (j[k] != null) o[k] = k === "ts_pct" ? tsPct(j[k]) : j[k]; return o; };
 
 const ZONAS = ["pintura", "media_baja", "media_centro", "media_alta", "corner3_baja", "corner3_alta", "ala3_baja", "ala3_alta", "top3"];
 function zona(x, y) { // mismo reparto que index.py / payload.rs
@@ -249,7 +250,7 @@ export function resumenZonas(tiros) { // para la ficha de jugador: zonas con tir
 
 // ---------- gráficos (la IA los pide; la app los dibuja) ----------
 const METRICAS_RANKING = { puntos_prom: ["Puntos por partido", "", 1], reb_tot_prom: ["Rebotes por partido", "", 1], asistencias_prom: ["Asistencias por partido", "", 1], recuperaciones_prom: ["Robos por partido", "", 1], perdidas_prom: ["Pérdidas por partido", "", 1],
-  valoracion_prom: ["Valoración por partido", "", 1], t2_pct: ["% de T2", "%", 1], t3_pct: ["% de T3", "%", 1], tl_pct: ["% de TL", "%", 1], tc_pct: ["% de tiro de campo", "%", 1], ts_pct: ["TS%", "%", 100], uso_pct: ["Uso de posesión", "%", 1], ppt: ["Puntos por tiro", "", 1], indice_final: ["Índice de valoración", "", 1] };
+  valoracion_prom: ["Valoración por partido", "", 1], t2_pct: ["% de T2", "%", 1], t3_pct: ["% de T3", "%", 1], tl_pct: ["% de TL", "%", 1], tc_pct: ["% de tiro de campo", "%", 1], ts_pct: ["TS%", "%", 1], uso_pct: ["Uso de posesión", "%", 1], ppt: ["Puntos por tiro", "", 1], indice_final: ["Índice de valoración", "", 1] };
 const etiquetaGrupo = (g) => `${g.temporada} · ${String(g.grupo).replace(/"/g, "")}`;
 const conGrafico = (spec, resumen) => ({ __grafico: spec, resumen });
 const redondea = (v, d = 100) => Math.round(v * d) / d;
@@ -261,7 +262,7 @@ async function graficoRanking(a) {
   const m = METRICAS_RANKING[a.metrica]; if (!m) return { error: `Métrica no válida. Usa una de: ${Object.keys(METRICAS_RANKING).join(", ")}` };
   const gr = await grupoElegido(a.db); if (!gr) return { error: "No hay datos de ese grupo." }; const [g, p] = gr;
   const eq = a.equipo ? slug(a.equipo) : null; const n = Math.min(20, Math.max(3, a.n || 10)); const minp = a.min_partidos ?? 3;
-  const v = (p.jugadores || []).filter((j) => (j.partidos || 0) >= minp && (!eq || slug(j.equipo).includes(eq)) && typeof j[a.metrica] === "number").map((j) => [j.jugador, j.equipo, j[a.metrica] * m[2]]).sort((x, y) => y[2] - x[2]).slice(0, n);
+  const v = (p.jugadores || []).filter((j) => (j.partidos || 0) >= minp && (!eq || slug(j.equipo).includes(eq)) && typeof j[a.metrica] === "number").map((j) => [j.jugador, j.equipo, (a.metrica === "ts_pct" ? tsPct(j.ts_pct) : j[a.metrica]) * m[2]]).sort((x, y) => y[2] - x[2]).slice(0, n);
   if (!v.length) return { error: "Ningún jugador cumple el filtro." };
   const items = v.map(([j, e, x]) => ({ etiqueta: eq ? j : `${j} (${e})`, valor: redondea(x) }));
   return conGrafico({ tipo: "barras", titulo: `${m[0]} — top ${v.length}`, subtitulo: etiquetaGrupo(g), unidad: m[1], items }, { grupo: etiquetaGrupo(g), ranking: items });

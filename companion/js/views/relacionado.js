@@ -28,8 +28,8 @@ export async function panelRelacionado(obj, { titulo = "Relacionado", tipos } = 
 export async function chipRelacionado(ctx, titulo = "Relacionado") {
   if (!ctx || (!ctx.partido && !ctx.equipo && !ctx.jugador)) return null;
   const docs = await cargarDocs(); const c = conteo(relacionados({ ctx }, docs));
-  if (!c.nota && !c.jugada && !c.video) return null;
-  const txt = [c.nota && `Notas ${c.nota}`, c.jugada && `Tácticas ${c.jugada}`, c.video && `Vídeos ${c.video}`].filter(Boolean).join(" · ");
+  if (!c.nota && !c.jugada && !c.video && !c.marca) return null;
+  const txt = [c.nota && `Notas ${c.nota}`, c.jugada && `Tácticas ${c.jugada}`, c.video && `Vídeos ${c.video}`, c.marca && `Marcas ${c.marca}`].filter(Boolean).join(" · ");
   return h("button", { type: "button", class: "btn rel-chip", title: "Notas, tácticas y vídeos relacionados", onclick: async () => dialogo(titulo, await panelRelacionado({ ctx }, { titulo: "" })) }, icono("enlace"), txt);
 }
 

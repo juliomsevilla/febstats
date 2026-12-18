@@ -85,9 +85,9 @@ export async function vistaBiblioteca(root) {
   const buscar = h("input", { type: "search", class: "vbib-buscar", placeholder: "Buscar vídeo…", value: B.busqueda, oninput: () => { B.busqueda = buscar.value; pintar(); } });
   if (window.__quitarAtajos) window.__quitarAtajos();
   root.replaceChildren(
-    h("div", { class: "vid-cab" }, h("b", { class: "vid-h", text: "Vídeos" }), h("button", { type: "button", class: "btn primario peq", onclick: anadir }, "+ Añadir vídeo"),
+    h("div", { class: "vid-cab" }, h("b", { class: "vid-h", text: "Vídeos" }), MODO === "remoto" ? null : h("button", { type: "button", class: "btn primario peq", onclick: anadir }, "+ Añadir vídeo"),
       h("a", { class: "btn peq", href: "#/video?lista=1" }, icono("play"), "Crear lista de reproducción"), MODO === "nativo" ? h("a", { class: "btn peq", href: "#/video?listas=1" }, icono("lista"), "Consultar listas de reproducción") : null, videos.length > 3 ? buscar : null),
-    videos.length ? rejilla : vacioMsg("Sin vídeos", "Pulsa «+ Añadir vídeo» y elige un archivo de vídeo (mp4, m4v, mov, webm o mkv)."));
+    videos.length ? rejilla : vacioMsg("Sin vídeos", MODO === "remoto" ? "Los vídeos se añaden desde el Mac." : "Pulsa «+ Añadir vídeo» y elige un archivo de vídeo (mp4, m4v, mov, webm o mkv)."));
   if (videos.length) pintar();
   generarMiniaturas(videos, rejilla);
 }

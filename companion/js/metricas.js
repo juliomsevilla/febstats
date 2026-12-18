@@ -3,6 +3,8 @@
 import { f1, f2, fpct, fsigno } from "./util.js";
 
 const FTL = 0.44;
+/** Con menos minutos que estos el uso de un partido es ruido (8:31 daba 61,8 %). */
+const MIN_USO_PARTIDO = 10;
 const div = (a, b) => (b > 0 ? a / b : null);
 const pct = (a, b) => (b > 0 ? (100 * a) / b : null);
 const CAMPOS = ["puntos", "t2_aciertos", "t2_intentos", "t3_aciertos", "t3_intentos", "tc_aciertos", "tc_intentos", "tl_aciertos", "tl_intentos",
@@ -19,7 +21,7 @@ const M = (key, label, fmt, mejor, ayuda) => ({ key, label, fmt, mejor, ayuda })
 const pp = (key, label, mejor, ayuda) => M(key, label, f1, mejor, `${ayuda} (media por partido)`);
 export const GRUPOS_METRICAS = [
   ["general", "General", [M("pct_v", "% Victorias", fpct, 1, "Porcentaje de partidos ganados"), pp("pts", "Puntos", 1, "Puntos anotados"), pp("pts_riv", "Puntos encajados", -1, "Puntos recibidos"), M("dif", "Diferencia/PJ", fsigno, 1, "Puntos a favor menos en contra, por partido"), pp("val", "Valoración", 1, "Valoración FEB del equipo")]],
-  ["ataque", "Ataque y defensa", [pp("pos", "Pos/PJ", 0, "Posesiones propias: tiros de campo + 0,44 × tiros libres + pérdidas − rebotes ofensivos"), M("oer", "OER", f2, 1, "Puntos anotados por posesión"), M("der", "DER", f2, -1, "Puntos recibidos por posesión del rival. Más bajo = mejor"), M("neto", "Neto (OER − DER)", f2, 1, "Diferencia de puntos por posesión")]],
+  ["ataque", "Ataque y defensa", [pp("pos", "Pos/PJ", 0, "Posesiones propias: tiros de campo + 0,44 × tiros libres + pérdidas − rebotes ofensivos"), M("oer", "Ataque", f1, 1, "Puntos anotados por cada 100 posesiones propias"), M("der", "Defensa", f1, -1, "Puntos recibidos por cada 100 posesiones del rival. Más bajo = mejor"), M("neto", "Neto", fsigno, 1, "Ataque menos Defensa, en puntos por 100 posesiones")]],
   ["tiro", "Tiro", [pp("t2a", "T2 anotados", 1, "Tiros de 2 anotados"), pp("t2i", "T2 intentados", 0, "Tiros de 2 intentados"), M("t2p", "T2%", fpct, 1, "Acierto en tiros de 2"),
     pp("t3a", "T3 anotados", 1, "Triples anotados"), pp("t3i", "T3 intentados", 0, "Triples intentados"), M("t3p", "T3%", fpct, 1, "Acierto en triples"),
     pp("tla", "TL anotados", 1, "Tiros libres anotados"), pp("tli", "TL intentados", 1, "Tiros libres intentados"), M("tlp", "TL%", fpct, 1, "Acierto en tiros libres"),
@@ -64,7 +66,7 @@ export function metricasEquipos(D) {
   const out = new Map();
   for (const [eq, g] of ag) {
     const s = g.s, n = g.pj, a = g.mio, r = g.riv, k = g.n, med = (v) => v / n, medR = (v) => div(v, k);
-    const oer = k ? div(g.pfN, posesiones(a)) : null, der = k ? div(g.pcN, posesiones(r)) : null;
+    const x100 = (v) => (v == null ? null : 100 * v), oer = k ? x100(div(g.pfN, posesiones(a))) : null, der = k ? x100(div(g.pcN, posesiones(r))) : null;
     out.set(eq, { pj: n, pct_v: pct(g.pg, n), pts: g.pf / n, pts_riv: g.pc / n, dif: (g.pf - g.pc) / n, val: med(s.valoracion),
       pos: med(posesiones(s)), oer, der, neto: oer != null && der != null ? oer - der : null,
       t2a: med(s.t2_aciertos), t2i: med(s.t2_intentos), t2p: pct(s.t2_aciertos, s.t2_intentos), t3a: med(s.t3_aciertos), t3i: med(s.t3_intentos), t3p: pct(s.t3_aciertos, s.t3_intentos),
@@ -90,5 +92,5 @@ export function avanzadasFila(D, f) {
   const t = porPartido(D).pj.get(f.partido_id)?.get(f.equipo), min = minDe(f.minutos);
   const pu = (f.tc_intentos || 0) + FTL * (f.tl_intentos || 0) + (f.perdidas || 0);
   return { ts_partido: tsDe({ puntos: f.puntos || 0, tc_intentos: f.tc_intentos || 0, tl_intentos: f.tl_intentos || 0 }),
-    uso_partido: t && min > 0 ? pct(pu * (t.min / 5), min * usadas(t)) : null };
+    uso_partido: t && min >= MIN_USO_PARTIDO ? pct(pu * (t.min / 5), min * usadas(t)) : null };
 }

@@ -4,6 +4,7 @@ import { h, f0, f1, fpct, fsigno, fechaCorta, vacioMsg, icono } from "../util.js
 import { invoke } from "../api.js";
 import { resumenZonas } from "../local.js";
 import { metricasEquipos, metrica } from "../metricas.js";
+import { tsPct } from "../escalas.js";
 import { foto, refEquipo, refJugador } from "../imagenes.js";
 
 const escudo = (x, c) => foto(refEquipo(x.equipo, c?.equipo_id, c?.logo), "escudo");
@@ -93,7 +94,7 @@ function ficha(x, volver, abrir, root) {
     j.rol ? h("p", null, h("span", { class: "vid-chip-s", text: j.rol })) : null,
     h("div", { class: "con-kvs" }, kv("Puntos", f1(j.puntos_prom)), kv("Rebotes", f1(j.reb_tot_prom)), kv("Asist.", f1(j.asistencias_prom)), kv("Robos", f1(j.recuperaciones_prom)), kv("Pérdidas", f1(j.perdidas_prom)), kv("Valoración", f1(j.valoracion_prom)),
       kv("T2", fpct(j.t2_pct), `${j.t2_aciertos}/${j.t2_intentos}`), kv("T3", fpct(j.t3_pct), `${j.t3_aciertos}/${j.t3_intentos}`), kv("TL", fpct(j.tl_pct), `${j.tl_aciertos}/${j.tl_intentos}`),
-      kv("TS%", fpct((j.ts_pct ?? NaN) * 100)), kv("Uso", fpct(j.uso_pct)), kv("Min/partido", f1(j.partidos ? j.minutos_total / j.partidos : null), `${j.partidos} partidos`)),
+      kv("TS%", fpct(tsPct(j.ts_pct))), kv("Uso", fpct(j.uso_pct)), kv("Min/partido", f1(j.partidos ? j.minutos_total / j.partidos : null), `${j.partidos} partidos`)),
     zonas.length ? h("div", null, h("h3", { class: "con-t", text: "Dónde tira (aciertos / intentos)" }), h("div", { class: "con-zonas" }, zonas.map((z) => h("div", { class: "con-zona", style: `--p:${z.pct ?? 0}` }, h("b", { text: z.nombre }), h("span", { text: `${z.aciertos}/${z.intentos}` }), h("span", { text: z.pct == null ? "—" : z.pct + "%" }))))) : null,
     h("h3", { class: "con-t", text: "Últimos partidos" }), h("div", { class: "vid-tabla" }, h("table", null, h("thead", null, h("tr", null, ["Fecha", "Rival", "Min", "Pts", "TC", "T3", "Reb", "Ast", "Val"].map((t) => h("th", { text: t })))),
       h("tbody", null, ult.map(({ s, m }) => h("tr", null, h("td", { text: fechaCorta(m.fecha) }), h("td", { text: s.equipo === m.equipo_local ? m.equipo_visitante : m.equipo_local }), h("td", { text: s.minutos }), h("td", { text: s.puntos }),

@@ -7,6 +7,7 @@ import { mover, secuencia, serializar, restaurar } from "./video-montaje.js";
 import { dialogoAnadir } from "./video-anadir.js";
 import { previsualizar } from "./video-previa.js";
 import { equiposDe } from "./video-equipos.js";
+import { tiempoRestante } from "../escalas.js";
 import { cargarPortadas, guardarPortada, portadaNueva, editarPortada, datosDe, dibujarRecorte, dibujarGeneral, imagenSubtitulo, olvidarPayloads } from "./video-portada.js";
 
 const nombreDeArchivo = (t) => String(t || "Recortes").replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim() || "Recortes";
@@ -55,15 +56,19 @@ const recordarVistas = (si) => { try { si ? localStorage.setItem(VISTAS, "1") : 
 
 /** `marcas`: jugadas (de listar_marcas) que dejan los filtros; `todas`: todas las jugadas, para poder añadir las que quedaron fuera;
  *  `videos`: biblioteca; `docs`: notas y tácticas, para poner el nombre de la táctica. */
+/** Jugadas que el usuario desmarcó: al volver a abrir el diálogo (otro filtro, otra vez) no se vuelven a marcar todas. */
+const DESMARCADAS = new Set();
+const recordar = (f) => (f.sel ? DESMARCADAS.delete(f.m.id) : DESMARCADAS.add(f.m.id));
+
 export async function dialogoExportar({ marcas, todas = marcas, videos, docs, guardada = null, alCerrar }) {
   const porId = new Map(videos.map((v) => [v.id, v]));
   const jugadaDe = (m) => sistemasDe(m).map((id) => docs.find((d) => d.tipo === "jugada" && d.id === id)?.titulo).find(Boolean) || "";
   olvidarPayloads(); // la ficha del jugador puede haber cambiado desde la última exportación
   const portadas = await cargarPortadas();
-  const nuevaFila = (m) => { const v = porId.get(m.video_id); return { m, v, sel: true, nombre: jugadaDe(m) || m.boton || "Jugada", cfg: { ...portadaNueva(true), ...portadas.get(`clip:${m.id}`) }, falta: v?.existe === false }; };
+  const nuevaFila = (m) => { const v = porId.get(m.video_id); return { m, v, sel: !DESMARCADAS.has(m.id), nombre: jugadaDe(m) || m.boton || "Jugada", cfg: { ...portadaNueva(false), ...portadas.get(`clip:${m.id}`) }, falta: v?.existe === false }; };
   let filas, general, borradas = 0, listaId = guardada?.id ?? null;
   if (guardada) {
-    const r = restaurar(guardada.datos, todas, porId, () => portadaNueva(true));
+    const r = restaurar(guardada.datos, todas, porId, () => portadaNueva(false));
     filas = r.filas; general = { ...portadaNueva(false), stats: [], ...r.general }; borradas = r.borradas;
   } else {
     filas = marcas.filter((m) => porId.get(m.video_id)?.existe !== false).map(nuevaFila);
@@ -125,7 +130,7 @@ export async function dialogoExportar({ marcas, todas = marcas, videos, docs, gu
       const ajustar = MODO === "nativo" && !f.falta ? h("button", { type: "button", class: "btn fantasma vid-b", title: "Ajustar recorte en una ventana aparte", "aria-label": "Ajustar recorte", onclick: () => abrirEnVentana(`#/video?v=${f.m.video_id}&m=${f.m.id}&solo=1`, `Ajustar recorte · ${f.m.video}`) }, icono("tijeras")) : null;
       return h("tr", { class: f.falta ? "falta" : "" },
         h("td", { class: "vexp-orden" }, h("button", { type: "button", class: "btn fantasma vid-b vexp-asa", "aria-label": "Arrastrar para ordenar", title: "Arrastra para cambiar el orden", onpointerdown: (ev) => arrastrar(ev, i) }, icono("lista")), ajustar),
-        h("td", null, casilla(f.sel, "Incluir", (v) => { f.sel = v; pintar(); })),
+        h("td", null, casilla(f.sel, "Incluir", (v) => { f.sel = v; recordar(f); pintar(); })),
         vistas ? h("td", null, h("div", { class: "vexp-mini-caja" }, mini)) : null,
         h("td", { class: "vexp-nom" }, h("div", { class: "vexp-nom-fila" }, f.m.resultado ? h("span", { class: f.m.resultado > 0 ? "vlis-res si" : "vlis-res no", role: "img", "aria-label": f.m.resultado > 0 ? "Positiva" : "Negativa" }, icono(f.m.resultado > 0 ? "bien" : "cerrar")) : null, h("input", { type: "text", value: f.nombre, "aria-label": "Nombre del recorte", title: f.m.video, onchange: (ev) => { f.nombre = ev.target.value; } })),
           vistas ? h("small", { class: "vexp-video", title: f.m.video, text: f.falta ? `${f.m.video} (sin archivo)` : f.m.video }) : null),
@@ -175,7 +180,12 @@ export async function dialogoExportar({ marcas, todas = marcas, videos, docs, gu
         else piezas.push({ video_id: p.fila.m.video_id, t_ini: p.fila.m.t_ini, t_fin: p.fila.m.t_fin, portada: null, subtitulo: img.subtitulo });
       }
       estado.textContent = "Exportando… no cierres FEBstats hasta que termine.";
-      dejar = await escuchar("video-conversion", ({ payload: p }) => { barra.value = p.fraccion; });
+      const inicio = Date.now();
+      dejar = await escuchar("video-conversion", ({ payload: p }) => {
+        barra.value = p.fraccion;
+        const quedan = tiempoRestante(p.fraccion, Date.now() - inicio);
+        estado.textContent = `Exportando… ${Math.round(p.fraccion * 100)} %${quedan ? " · " + quedan : ""}. No cierres FEBstats hasta que termine.`;
+      });
       const r = await invoke("exportar_recortes", { piezas, destino: ruta });
       barra.value = 1; await invoke("marcar_lista_exportada", { id: listaId, ruta: r.ruta }).catch(() => {});
       estado.replaceChildren(`Listo: ${r.ruta} `, h("button", { type: "button", class: "btn peq", onclick: () => invoke("mostrar_video", { ruta: r.ruta }) }, "Mostrar en el Finder"));
@@ -188,7 +198,7 @@ export async function dialogoExportar({ marcas, todas = marcas, videos, docs, gu
   const pintarGuardar = () => { comoNueva.hidden = listaId == null; };
   const previa = h("button", { type: "button", class: "btn", onclick: () => previsualizar({ pasos: secuencia(filas, general), imagenDe }) }, icono("play"), "Previsualizar");
   const cancelar = h("button", { type: "button", class: "btn", hidden: true, onclick: () => invoke("cancelar_conversion") }, "Cancelar");
-  const todos = h("input", { type: "checkbox", checked: true, "aria-label": "Marcar o desmarcar todos", onchange: (ev) => { filas.forEach((f) => { f.sel = ev.target.checked; }); pintar(); } });
+  const todos = h("input", { type: "checkbox", checked: true, "aria-label": "Marcar o desmarcar todos", onchange: (ev) => { filas.forEach((f) => { f.sel = ev.target.checked; recordar(f); }); pintar(); } });
   const usarGeneral = casilla(general.usar, "Portada general", (v) => { general.usar = v; guardarCfg("general", general); pintar(); });
   const todas_ = (clave, texto) => h("label", { class: "vlis-casilla" }, h("input", { type: "checkbox", checked: filas.every((f) => f.cfg[clave]) || null, onchange: (ev) => { for (const f of filas) { f.cfg[clave] = ev.target.checked; guardarCfg(`clip:${f.m.id}`, f.cfg); } pintar(); } }), texto);
   const interruptor = h("label", { class: "vlis-casilla vexp-previas" }, h("input", { type: "checkbox", checked: vistas || null, onchange: (ev) => { vistas = ev.target.checked; recordarVistas(vistas); pintar(); cabecera(); } }), "Vistas previas");

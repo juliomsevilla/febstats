@@ -12,6 +12,7 @@ import { docsDeJugadas } from "../relaciones.js";
 import { cargarLibs, renderizar, hidratarImagenes, documentoHtml, esc } from "../mdx.js";
 import { md } from "../md.js";
 import { crearPaleta } from "./jugada-herramientas.js";
+import { registrarVaciado } from "../guardado.js";
 import { fuenteImagen, refEquipo, refJugador } from "../imagenes.js";
 
 const EDITABLE = !enLocal;
@@ -56,7 +57,7 @@ async function guardar(e, forzar = false) {
   return e.cola;
 }
 const programar = (e) => { e.sucia = true; clearTimeout(e.t); e.t = setTimeout(() => guardar(e), 800); estado("Sin guardar…"); };
-if (!window.__jgFlush) { window.__jgFlush = true; const todo = () => { for (const e of P.entradas.values()) if (e.sucia) guardar(e, true); }; window.addEventListener("hashchange", todo); window.addEventListener("pagehide", todo); }
+if (!window.__jgFlush) { window.__jgFlush = true; const todo = () => { for (const e of P.entradas.values()) if (e.sucia) guardar(e, true); }; window.addEventListener("hashchange", todo); window.addEventListener("pagehide", todo); registrarVaciado(() => Promise.all([...P.entradas.values()].filter((e) => e.sucia).map((e) => guardar(e, true)))); }
 
 // ---------- biblioteca ----------
 const unicos = (k) => [...new Set(P.lista.map((j) => j[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));

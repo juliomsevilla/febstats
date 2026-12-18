@@ -97,9 +97,11 @@ const LEAD = [
 ];
 const colNum = (key, label, fmt = f1) => ({ key, label, num: true, fmt, title: AYUDA[key] });
 const COLS_CL = {
-  general: [...LEAD, { key: "ptos", label: "Pts", num: true, title: AYUDA.ptos }, { key: "pg", label: "PG", num: true, title: AYUDA.pg }, { key: "pp", label: "PP", num: true, title: AYUDA.pp },
+  general: [...LEAD, { key: "pg", label: "PG", num: true, title: AYUDA.pg }, { key: "pp", label: "PP", num: true, title: AYUDA.pp },
     { key: "pf", label: "PF", num: true, title: AYUDA.pf }, { key: "pc", label: "PC", num: true, title: AYUDA.pc },
-    { key: "dif", label: "+/-", num: true, title: AYUDA.dif, fmt: (v) => (v > 0 ? "+" : "") + v },
+    { key: "dif", label: "DIF", num: true, title: AYUDA.dif, fmt: (v) => (v > 0 ? "+" : "") + v },
+    { key: "pct_victorias", label: "%", num: true, title: AYUDA.pct_victorias, fmt: fpct }, { key: "ptos", label: "PT", num: true, title: AYUDA.ptos },
+    { key: "racha", label: "R", num: true, title: AYUDA.racha, fmt: (v) => (v > 0 ? "+" : "") + v },
     colNum("pf_prom", "PF/PJ"), colNum("pc_prom", "PC/PJ"), colNum("gini_puntos", "Gini", fpct)],
   ataque: [...LEAD, colNum("pos", "Pos", f0), colNum("ritmo", "Ritmo"), colNum("ortg", "Ataque"), colNum("drtg", "Defensa"), colNum("neto", "Neto", fsigno)],
   tiro: [...LEAD, colNum("ppt2", "PPT2", f2), colNum("ppt3", "PPT3", f2), colNum("ppt", "PPT", f2), colNum("pct_t3", "% T3", fpct), colNum("ts_pct", "TS%", fpct)],
@@ -109,7 +111,6 @@ const colM = (k) => { const m = metrica(k); return { key: k, label: m.label, num
 const cols = (...k) => k.map(colM);
 if (conImagenes) {
   COLS_CL.general.push(...cols("reb", "ast", "per", "rec", "val"));
-  COLS_CL.ataque.push(...cols("oer", "der"));
   const i = COLS_CL.ataque.findIndex((c) => c.key === "pos"); COLS_CL.ataque[i] = { ...colM("pos"), key: "pos_pj" }; // en la app, posesiones por partido (como Comparar y Dispersión), no el total
   COLS_CL.tiro = [...LEAD, ...cols("t2a", "t2i", "t2p", "t3a", "t3i", "t3p", "tla", "tli", "tlp", "tcp", "efg", "ts", "ppt2", "ppt3"), colNum("ppt", "PPT", f2), colNum("pct_t3", "% T3", fpct)];
   COLS_CL.rebote = [...LEAD, ...GRUPOS_METRICAS.find(([k]) => k === "rebote")[2].map((m) => colM(m.key))];
@@ -209,8 +210,8 @@ function explicacionEquipo() {
     h("p", null, "Contar solo puntos engaña: un equipo que juega rápido anota más sin ser mejor. Por eso se normaliza por ", h("strong", { text: "posesiones" }), ": tiros de campo + 0,44 × tiros libres + pérdidas − rebotes ofensivos (el rebote ofensivo no cuenta: la posesión continúa)."),
     ...parte("Arriba de la página", "Con un equipo filtrado: sus tarjetas de resumen, la racha (V victoria, D derrota; pulsa una para filtrar ese partido), la lista de resultados y la progresión partido a partido. Las tablas de estas pestañas son siempre de la temporada: el filtro Partido no las cambia.",
       li("Concentración de anotación (Gini)", "0 % = todos anotan lo mismo; cuanto más alto, más depende el equipo de pocos anotadores.")),
-    ...parte("General", `La clasificación se ordena como la de la FEB: victorias y, a igualdad, diferencia de puntos.${conImagenes ? " Rebotes, asistencias, pérdidas, recuperaciones y valoración son medias por partido." : ""}`,
-      li("Pts", AYUDA.ptos), li("PJ / PG / PP", "partidos jugados, ganados y perdidos."), li("PF / PC / +/-", "puntos a favor, en contra y diferencia, en total."), li("PF/PJ y PC/PJ", "las medias por partido."), li("Gini", "concentración de anotación.")),
+    ...parte("General", `La clasificación se ordena como la de la FEB: con la liga terminada, por puntos y, a igualdad, por los enfrentamientos directos; mientras se juega, por porcentaje de victorias y, a igualdad, diferencia de puntos.${conImagenes ? " Rebotes, asistencias, pérdidas, recuperaciones y valoración son medias por partido." : ""}`,
+      li("PJ / PG / PP", "partidos jugados, ganados y perdidos."), li("PF / PC / DIF", "puntos a favor, en contra y diferencia, en total."), li("%", AYUDA.pct_victorias), li("PT", AYUDA.ptos), li("R", AYUDA.racha), li("PF/PJ y PC/PJ", "las medias por partido."), li("Gini", "concentración de anotación.")),
     ...parte("Ataque y defensa", "",
       conImagenes ? li("Pos/PJ", "posesiones propias del equipo por partido.") : li("Pos", "posesiones totales de la temporada."), li("Ritmo", `posesiones por partido, media de las de los dos equipos. Alto = partidos rápidos; no es ni bueno ni malo.${conImagenes ? " Si Pos/PJ es mayor que Ritmo, el equipo juega más posesiones estimadas que sus rivales." : ""}`),
       li("Ataque / Defensa", "puntos anotados / recibidos por cada 100 posesiones. Mejor ataque = más alto; mejor defensa = más bajo."), li("Neto", "ataque − defensa."),

@@ -1,7 +1,7 @@
 // Inspector lateral: contexto en foco (equipo, jugador, partido), documentos relacionados y nota rápida vinculada.
 import { h, icono } from "../util.js";
 import { invoke, enEscritorio } from "../api.js";
-import { contextoActual, chipsDe } from "./vinculo.js";
+import { contextoActual, chipsDe, tituloAuto } from "./vinculo.js";
 import { panelRelacionado } from "./relacionado.js";
 
 const CLAVE = "feb.inspector";
@@ -28,7 +28,7 @@ export async function pintarInspector() {
   const aviso = h("small", { class: "insp-vacio" });
   const guardar = h("button", { type: "button", class: "btn primario", onclick: async () => {
     const t = texto.value.trim(); if (!t) return;
-    try { const s = sello(); await invoke("notas_crear", { meta: { ...ctx, titulo: t.split("\n")[0].slice(0, 60), creada: s }, contenido: t, sello: s }); texto.value = ""; aviso.textContent = "Nota guardada."; pintarInspector(); }
+    try { const s = sello(); await invoke("notas_crear", { meta: { ...ctx, titulo: tituloAuto("Nota rápida sobre", ctx), creada: s }, contenido: t, sello: s }); texto.value = ""; aviso.textContent = "Nota guardada."; pintarInspector(); }
     catch (e) { aviso.textContent = String(e.message || e); }
   } }, "Guardar nota");
   panel.replaceChildren(

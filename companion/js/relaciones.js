@@ -14,12 +14,21 @@ export function igual(ai, at, bi, bt) {
   return !!(at && bt) && plegar(at) === plegar(bt);
 }
 
+/** Nombres de equipo de un contexto: el suyo y, en un vídeo, los equipos estudiados (`equipos_txt`). */
+const nombresEquipo = (c) => [c.equipo_txt, ...(c.equipos_txt || [])].filter(Boolean).map(plegar);
+/** ¿Comparten equipo? Con ids a ambos lados se comparan los ids; si no, cualquiera de sus nombres. */
+function mismoEquipo(a, b) {
+  if (a.equipo && b.equipo) return a.equipo === b.equipo;
+  const nb = nombresEquipo(b);
+  return nombresEquipo(a).some((n) => nb.includes(n));
+}
+
 /** Peso y motivos de la relación entre dos contextos. */
 export function puntuar(a, b) {
   let p = 0; const motivos = [];
   if (igual(a.partido, a.partido_txt, b.partido, b.partido_txt)) { p += 3; motivos.push("mismo partido"); }
   if (igual(a.jugador, a.jugador_txt, b.jugador, b.jugador_txt)) { p += 2; motivos.push("mismo jugador"); }
-  if (igual(a.equipo, a.equipo_txt, b.equipo, b.equipo_txt)) { p += 1; motivos.push("mismo equipo"); }
+  if (mismoEquipo(a, b)) { p += 1; motivos.push("mismo equipo"); }
   return { p, motivos };
 }
 
@@ -38,12 +47,13 @@ export function apunta(doc, mencion) {
   return doc.tipo === "nota" && plegar(doc.titulo) === plegar(m);
 }
 
-const ctxDe = (o) => ({ temporada: o.temporada || "", partido: String(o.partido || ""), partido_txt: o.partido_txt || "", equipo: o.equipo || "", equipo_txt: o.equipo_txt || "", jugador: o.jugador || "", jugador_txt: o.jugador_txt || "" });
+const ctxDe = (o) => ({ equipos_txt: o.equipos_txt || [], temporada: o.temporada || "", partido: String(o.partido || ""), partido_txt: o.partido_txt || "", equipo: o.equipo || "", equipo_txt: o.equipo_txt || "", jugador: o.jugador || "", jugador_txt: o.jugador_txt || "" });
 
 /** Normaliza cada fuente a documentos {tipo, id, titulo, ctx, texto, menciones, ...}. */
 export const docsDeNotas = (ns) => (ns || []).map((n) => ({ tipo: "nota", id: String(n.id), titulo: n.titulo, ctx: ctxDe(n.meta || {}), texto: n.extracto || "", menciones: n.enlaces || [], ref: n }));
 export const docsDeJugadas = (js) => (js || []).map((j) => ({ tipo: "jugada", id: String(j.id), titulo: j.titulo, ctx: ctxDe(j), texto: [j.texto, j.descripcion].filter(Boolean).join("\n"), menciones: menciones(j.descripcion), ref: j }));
-export const docsDeVideos = (vs) => (vs || []).map((v) => ({ tipo: "video", id: String(v.id), titulo: v.titulo, ctx: ctxDe({ partido: v.partido_id }), texto: v.descripcion || "", menciones: menciones(v.descripcion), ref: v }));
+const equiposDe = (j) => { try { const a = typeof j === "string" ? JSON.parse(j) : j; return Array.isArray(a) ? a.filter((x) => typeof x === "string") : []; } catch { return []; } };
+export const docsDeVideos = (vs) => (vs || []).map((v) => ({ tipo: "video", id: String(v.id), titulo: v.titulo, ctx: ctxDe({ partido: v.partido_id, equipos_txt: equiposDe(v.equipos) }), texto: v.descripcion || "", menciones: menciones(v.descripcion), ref: v }));
 export const docsDeMarcas = (ms) => (ms || []).map((m) => ({ tipo: "marca", id: String(m.id), titulo: `${m.video} · ${m.boton || "marca"}`, ctx: ctxDe({ partido: m.partido_id, equipo: m.equipo_id, equipo_txt: m.equipo, jugador: m.jugador_id, jugador_txt: m.jugador }), texto: m.nota || "", menciones: menciones(m.nota), ref: m }));
 
 /** Todos los documentos del usuario. Lo que no exista en este dispositivo (p. ej. notas en el iPad) simplemente no aparece. */
@@ -65,16 +75,18 @@ export function relacionados(obj, docs, { tipos } = {}) {
       if (doc.menciones.some((m) => apunta(d, m))) { p += 4; motivos.push("la menciona"); }
       if (d.menciones.some((m) => apunta(doc, m))) { p += 4; motivos.push("la cita"); }
     }
+    // con volumen real, compartir solo el equipo llenaría el panel de marcas: una marca ha de ser del mismo jugador o partido (o citada)
+    if (d.tipo === "marca" && p > 0 && !motivos.some((m) => m !== "mismo equipo")) continue;
     if (p > 0) sal.push({ doc: d, p, motivos });
   }
-  return sal.sort((a, b) => b.p - a.p || a.doc.titulo.localeCompare(b.doc.titulo, "es"));
+  return sal.sort((a, b) => b.p - a.p || (Number(b.doc.id) || 0) - (Number(a.doc.id) || 0) || a.doc.titulo.localeCompare(b.doc.titulo, "es"));
 }
 /** Documentos que mencionan a `doc` (las «referencias inversas»). */
 export const citadoPor = (doc, docs) => docs.filter((d) => !(d.tipo === doc.tipo && d.id === doc.id) && d.menciones.some((m) => apunta(doc, m)));
-/** Cuenta por tipo: {nota: 3, jugada: 2, video: 1, marca: 0}; los vídeos y sus marcas cuentan juntos como «video». */
+/** Cuenta por tipo: {nota: 3, jugada: 2, video: 1, marca: 4}. */
 export function conteo(lista) {
-  const c = { nota: 0, jugada: 0, video: 0 };
-  for (const r of lista) c[r.doc.tipo === "marca" ? "video" : r.doc.tipo]++;
+  const c = { nota: 0, jugada: 0, video: 0, marca: 0 };
+  for (const r of lista) c[r.doc.tipo]++;
   return c;
 }
 /** Enlace de la aplicación para abrir un documento. */

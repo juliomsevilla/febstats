@@ -4,6 +4,7 @@
 //  - web estática publicada: sin backend (enEscritorio = false).
 import { h, dialogo } from "./util.js";
 import { llamarLocal, escucharLocal } from "./local.js";
+import { desplegarPayload } from "./columnas.js";
 
 const T = window.__TAURI__;
 
@@ -48,7 +49,7 @@ export const enEscritorio = modo !== "web";            // hay un backend (nativo
 export const conVideo = modo === "nativo" || modo === "remoto"; // vídeo y capturas solo con la app del Mac
 export const puedeExportar = modo === "nativo" || modo === "web";     // CSV/PNG de tablas y gráficos: solo en el Mac (no en el iPad)
 export const puedeDescargar = modo === "nativo" || modo === "remoto"; // el scraper solo corre en el Mac
-export const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : modo === "local" ? llamarLocal(cmd, args) : llamarRemoto(cmd, args));
+export const invoke = (cmd, args) => (T ? (cmd === "leer_payload" ? T.core.invoke(cmd, args).then(desplegarPayload) : T.core.invoke(cmd, args)) : modo === "local" ? llamarLocal(cmd, args) : llamarRemoto(cmd, args));
 export const urlVideo = (v) => (T ? T.core.convertFileSrc(v.ruta, "febvideo") : `/video/${v.id}`);
 
 let fuente;
@@ -83,11 +84,7 @@ const aBase64 = (dataUrl) => {
 };
 export async function guardarArchivo(nombre, dataUrl) {
   if (T) {
-    const ext = nombre.split(".").pop();
-    const ruta = await T.dialog.save({ defaultPath: nombre, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
-    if (!ruta) return false;
-    await T.core.invoke("guardar_archivo", { ruta, base64: aBase64(dataUrl) });
-    return true;
+    return await T.core.invoke("guardar_archivo_como", { nombre, base64: aBase64(dataUrl) });
   }
   const a = h("a", { href: dataUrl, download: nombre }); document.body.append(a); a.click(); a.remove(); return true;
 }

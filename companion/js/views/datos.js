@@ -92,6 +92,8 @@ function pintar(root) {
       h("label", null, "Grupo / división", sel(D.grupos.map(([t, v]) => [v, t.replace(/"/g, "")]), D.grupo, (v) => { D.grupo = v; }, { disabled: D.activo || D.cargando || !D.grupos.length || null })),
       h("button", { type: "button", class: "btn primario", disabled: D.activo || D.cargando || !D.grupo || !D.navegador || null,
         onclick: () => descargar(root, { competicionId: idComp(D.comp), slug: D.comp, temporada: D.temporada || null, grupoValor: D.grupo }) }, D.activo ? "Descargando…" : "Descargar / actualizar"),
+      h("button", { type: "button", class: "btn", title: "Vuelve a bajar todos los partidos del grupo, también los ya guardados (por si la FEB ha corregido actas antiguas)", disabled: D.activo || D.cargando || !D.grupo || !D.navegador || null,
+        onclick: () => descargar(root, { competicionId: idComp(D.comp), slug: D.comp, temporada: D.temporada || null, grupoValor: D.grupo, forzar: true }) }, "Volver a descargar todo el grupo"),
       D.grupos.length > 1 ? h("button", { type: "button", class: "btn", title: "Descarga uno tras otro todos los grupos de esta competición y temporada (solo los partidos que falten) para poder verla entera", disabled: D.activo || D.cargando || !D.navegador || null,
         onclick: () => descargar(root, { competicionId: idComp(D.comp), slug: D.comp, temporada: D.temporada || null }, "descargar_competicion") }, `Descargar toda la competición (${D.grupos.length} grupos)`) : null),
     D.cargando ? h("p", { class: "vid-ayuda", text: "Consultando feb.es…" }) : null,

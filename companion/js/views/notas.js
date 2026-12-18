@@ -11,6 +11,8 @@ import { panelRelacionado } from "./relacionado.js";
 import { docsDeNotas } from "../relaciones.js";
 import { cargarLibs, renderizar, hidratarImagenes, plegar, esc, estiloKatex, documentoHtml, titulos } from "../mdx.js";
 import { crearDocx } from "../docx.js";
+import { creadaLegible } from "../escalas.js";
+import { registrarVaciado } from "../guardado.js";
 
 const EDITABLE = !enLocal; // en el iPad las notas son de solo lectura
 const P = {
@@ -56,14 +58,18 @@ async function refrescarLista() {
 function filtroServidor() {
   const f = P.f, o = {};
   if (f.temporada === "\x00") o.general = true; else if (f.temporada) o.temporada = f.temporada;
-  if (f.equipo) o.equipo = f.equipo; if (f.jugador) o.jugador = f.jugador;
+  if (f.equipo) { o.equipo = f.equipo; const i = idDe("equipo", f.equipo); if (i) o.equipo_id = i; }
+  if (f.jugador) { o.jugador = f.jugador; const i = idDe("jugador", f.jugador); if (i) o.jugador_id = i; }
   return o;
 }
+/** Id de la FEB de un equipo/jugador elegido por su nombre: el filtro compara ids para que un nombre propio o unificado no haga desaparecer la nota. */
+function idDe(campo, texto) { return P.todas.find((n) => n.meta[campo + "_txt"] === texto && n.meta[campo])?.meta[campo] || ""; }
+const mismo = (m, campo, f) => { const i = idDe(campo, f); return i && m[campo] ? m[campo] === i : m[campo + "_txt"] === f; };
 function coincideFiltro(n) {
   const f = P.f, m = n.meta;
   if (f.temporada === "\x00" && m.temporada) return false;
   if (f.temporada && f.temporada !== "\x00" && m.temporada !== f.temporada) return false;
-  return (!f.equipo || m.equipo_txt === f.equipo) && (!f.jugador || m.jugador_txt === f.jugador);
+  return (!f.equipo || mismo(m, "equipo", f.equipo)) && (!f.jugador || mismo(m, "jugador", f.jugador));
 }
 const unicos = (k, base) => [...new Set(base.map((n) => n.meta[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
 
@@ -85,11 +91,18 @@ function guardarEntrada(e, forzar = false) {
   e.cola = (e.cola || Promise.resolve()).then(async () => {
     const contenido = e.doc.getValue(), meta = metaDe(e);
     try {
-      await invoke("notas_guardar", { id: e.id, meta, contenido, forzar });
+      const r = await invoke("notas_guardar", { id: e.id, meta, contenido, forzar, esperada: e.modificada ?? null });
+      if (r?.modificada) e.modificada = r.modificada;
       e.base = contenido; e.metaSucia = false; e.error = "";
       if (P.sel === e.id) estado(`Guardado ${horaCorta()}`);
       actualizarLocal(e);
-    } catch (x) { e.error = msg(x); if (P.sel === e.id) estado(`⚠ ${e.error}`, true); }
+    } catch (x) {
+      e.error = msg(x);
+      if (e.error.startsWith("CONFLICTO")) { // otra ventana guardó antes: lo escrito aquí queda en el historial y se carga lo de la otra
+        try { const r = await invoke("notas_leer", { id: e.id }); e.doc.setValue(r.contenido); e.base = r.contenido; e.meta = r.meta; e.modificada = r.modificada; e.metaSucia = false; } catch { /* sigue el aviso */ }
+      }
+      if (P.sel === e.id) estado(`⚠ ${e.error}`, true);
+    }
   });
   return e.cola;
 }
@@ -100,7 +113,7 @@ function actualizarLocal(e) {
   clearTimeout(P.tLista); P.tLista = setTimeout(async () => { await refrescarLista(); pintarLista(); pintarEnlaces(); }, 600);
 }
 async function guardarTodo(forzar = false) { await Promise.all([...P.docs.values()].map((e) => guardarEntrada(e, forzar))); }
-if (!window.__ntFlush) { window.__ntFlush = true; window.addEventListener("hashchange", () => guardarTodo()); window.addEventListener("pagehide", () => guardarTodo(true)); }
+if (!window.__ntFlush) { window.__ntFlush = true; window.addEventListener("hashchange", () => guardarTodo()); window.addEventListener("pagehide", () => guardarTodo(true)); registrarVaciado(() => guardarTodo(true)); }
 
 let refs = {}; // elementos de la interfaz actual
 function estado(t, mal = false) { if (refs.estado) { refs.estado.textContent = t; refs.estado.classList.toggle("mal", mal); } }
@@ -109,7 +122,7 @@ function estado(t, mal = false) { if (refs.estado) { refs.estado.textContent = t
 /** Visor de solo lectura (iPad): cabecera, vista previa y enlaces; sin editor ni guardado. */
 async function abrirVisor(id) {
   let e = P.docs.get(id);
-  if (!e) { const r = await invoke("notas_leer", { id }); e = { id, meta: r.meta, texto: r.contenido }; P.docs.set(id, e); }
+  if (!e) { const r = await invoke("notas_leer", { id }); e = { id, meta: r.meta, texto: r.contenido, modificada: r.modificada }; P.docs.set(id, e); }
   P.sel = id;
   if (innerWidth <= 900) { P.lado = false; refs.root?.querySelector(".nt")?.classList.add("sin-lado"); }
   pintarLista(); pintarVisor();
@@ -133,7 +146,7 @@ function pintarVisor() {
   main.replaceChildren(h("div", { class: "nt-cab" }, botonLado(), h("h2", { class: "nt-titulo-fijo", text: n?.titulo || "Nota" }), refs.vinculo,
     h("button", { type: "button", class: "btn", onclick: relacionadoDeNota }, icono("enlace"), "Relacionado")),
     h("div", { class: "nt-visor" }, refs.pv), h("div", { class: "nt-base" }, refs.enlaces, refs.pie));
-  refs.pie.textContent = n ? `${n.palabras} palabras${e.meta.creada ? ` · creada ${e.meta.creada.slice(0, 19)}` : ""}` : "";
+  refs.pie.textContent = n ? `${n.palabras} palabras${e.meta.creada ? ` · creada ${creadaLegible(e.meta.creada)}` : ""}` : "";
   clicsEnPrevia(refs.pv); pintarPrevia(); pintarEnlaces();
 }
 async function abrirNota(id) {
@@ -143,7 +156,7 @@ async function abrirNota(id) {
   if (!e) {
     const r = await invoke("notas_leer", { id });
     const doc = CodeMirror.Doc(r.contenido, "markdown");
-    e = { id, doc, meta: r.meta, base: r.contenido, metaSucia: false };
+    e = { id, doc, meta: r.meta, base: r.contenido, metaSucia: false, modificada: r.modificada };
     doc.on("change", () => cambio(e));
     P.docs.set(id, e);
   }
@@ -352,7 +365,7 @@ async function documentoDe() {
     try { const img = document.createElement("img"); img.src = await svgAPng(sv, 700); img.alt = "Táctica del Playbook"; img.style.maxWidth = "320px"; mi.replaceChildren(img); } catch { mi.remove(); }
   }
   const m = e.meta, titulo = n?.titulo || "Nota";
-  const lineas = [m.temporada && `Temporada ${m.temporada}${m.grupo ? " · " + m.grupo : ""}`, m.equipo_txt && `Equipo: ${m.equipo_txt}`, m.jugador_txt && `Jugador: ${m.jugador_txt}`, m.partido_txt && `Partido: ${m.partido_txt}`, m.creada && `Creada: ${m.creada.slice(0, 19)}`].filter(Boolean);
+  const lineas = [m.temporada && `Temporada ${m.temporada}${m.grupo ? " · " + m.grupo : ""}`, m.equipo_txt && `Equipo: ${m.equipo_txt}`, m.jugador_txt && `Jugador: ${m.jugador_txt}`, m.partido_txt && `Partido: ${m.partido_txt}`, m.creada && `Creada: ${creadaLegible(m.creada)}`].filter(Boolean);
   return { titulo, html: tmp.innerHTML, lineas, src, cabecera: lineas.length ? `<div class="nota-meta">${lineas.map(esc).join(" · ")}</div>` : "" };
 }
 const aDataUrl = (blob) => new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => mal(r.error); r.readAsDataURL(blob); });
@@ -472,7 +485,7 @@ function pintarCabecera() {
   refs.titulo.value = e ? e.meta.titulo || "" : ""; refs.titulo.placeholder = n ? n.titulo : "Título";
   const m = e?.meta || {};
   refs.vinculo.replaceChildren(...chipsDe(m).map((t) => h("i", { text: t })));
-  refs.archivoTxt.textContent = e && e.meta.creada ? `Creada ${e.meta.creada.slice(0, 19)}` : ""; pintarPie(); actualizarDeshacer();
+  refs.archivoTxt.textContent = e && e.meta.creada ? `Creada ${creadaLegible(e.meta.creada)}` : ""; pintarPie(); actualizarDeshacer();
 }
 function aplicarVista() {
   if (!refs.trabajo) return;
@@ -563,6 +576,6 @@ export async function vistaNotas(root) {
   if (P.sel && !P.todas.some((n) => n.id === P.sel)) P.sel = null;
   if (!P.sel && P.docs.size === 0 && P.todas.length) P.sel = P.todas[0].id;
   if (!EDITABLE) { if (P.sel) { try { const id = P.sel; P.sel = null; await abrirVisorSinPintar(id); } catch { P.sel = null; } } pintar(); return; }
-  if (P.sel && !P.docs.has(P.sel)) { try { const a = P.sel; P.sel = null; const r = await invoke("notas_leer", { id: a }); const doc = CodeMirror.Doc(r.contenido, "markdown"); const e = { id: a, doc, meta: r.meta, base: r.contenido, metaSucia: false }; doc.on("change", () => cambio(e)); P.docs.set(a, e); P.sel = a; } catch { P.sel = null; } }
+  if (P.sel && !P.docs.has(P.sel)) { try { const a = P.sel; P.sel = null; const r = await invoke("notas_leer", { id: a }); const doc = CodeMirror.Doc(r.contenido, "markdown"); const e = { id: a, doc, meta: r.meta, base: r.contenido, metaSucia: false, modificada: r.modificada }; doc.on("change", () => cambio(e)); P.docs.set(a, e); P.sel = a; } catch { P.sel = null; } }
   pintar();
 }

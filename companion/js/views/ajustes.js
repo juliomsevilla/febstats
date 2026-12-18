@@ -53,19 +53,25 @@ async function panelCarpetas(cont) {
 
 // Copias de seguridad de las anotaciones (vídeos, marcas, botones, chats): carpeta segura fuera de la app.
 async function tarjetaCopias(cont) {
-  const [copias, est] = [await invoke("listar_copias"), await invoke("estado_datos")];
+  const [copias, est, fuera] = [await invoke("listar_copias"), await invoke("estado_datos"), await invoke("estado_copias_externa")];
   const msg = h("p", { class: "vid-ayuda" });
-  const fecha = (n) => { const m = n.match(/usuario-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]} UTC` : n; };
-  const motivo = { auto: "automática", manual: "manual", "antes-de-actualizar": "antes de actualizar", "antes-de-restaurar": "antes de restaurar" };
+  const fecha = (n) => { const m = n.match(/(?:usuario|directo)-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]} UTC` : n; };
+  const motivo = { diaria: "diaria", semanal: "semanal", auto: "automática", manual: "manual", "antes-de-actualizar": "antes de actualizar", "antes-de-restaurar": "antes de restaurar" };
   const nueva = async () => { try { msg.textContent = await invoke("crear_copia"); await panelCarpetas(cont); } catch (e) { msg.textContent = String(e); } };
   const restaurar = async (c) => {
-    if (restaurar._pend !== c.ruta) { restaurar._pend = c.ruta; msg.textContent = `Pulsa «Restaurar» otra vez para volver a la copia del ${fecha(c.nombre)} (${c.videos} vídeos, ${c.marcas} marcas). Antes se guardará una copia de lo actual.`; return; }
+    if (restaurar._pend !== c.ruta) { restaurar._pend = c.ruta; msg.textContent = `Pulsa «Restaurar» otra vez para volver a la copia del ${fecha(c.nombre)} (${c.directo ? `${c.partidos} partidos de Directo` : `${c.videos} vídeos, ${c.marcas} marcas`}). Antes se guardará una copia de lo actual.`; return; }
     restaurar._pend = null; try { msg.textContent = await invoke("restaurar_copia", { ruta: c.ruta }); } catch (e) { msg.textContent = String(e); }
   };
   return h("div", { class: "card", style: { marginTop: "14px" } }, h("h2", { text: "Copias de seguridad de tus anotaciones" }),
-    h("p", { class: "vid-ayuda", text: `Se guardan solas (al actualizar, antes de restaurar y cada pocas horas de uso; se conservan las 10 automáticas, 10 manuales, 3 de antes de actualizar y 3 de antes de restaurar más recientes) en la carpeta «copias» de FEBstats, fuera de la aplicación, así que no se borra al desinstalarla: ${est.carpeta_segura ? est.carpeta_segura + "/copias" : "no disponible"}. Incluyen vídeos, vínculos, marcas, botones, chats, tácticas, notas e imágenes.` }),
+    h("p", { class: "vid-ayuda", text: `Se guardan solas (al actualizar, antes de restaurar y cada pocas horas de uso; se conservan las 10 automáticas, una diaria de los últimos 7 días, una semanal de las últimas 8 semanas, 10 manuales, 3 de antes de actualizar y 3 de antes de restaurar; también las de tus partidos de Directo) en la carpeta «copias» de FEBstats, fuera de la aplicación, así que no se borra al desinstalarla: ${est.carpeta_segura ? est.carpeta_segura + "/copias" : "no disponible"}. Incluyen vídeos, vínculos, marcas, botones, chats, tácticas, notas e imágenes, y los partidos registrados con Directo.` }),
     h("div", { class: "vid-herr" }, h("button", { type: "button", class: "btn primario", onclick: nueva }, "Crear copia ahora")),
-    copias.length ? h("div", null, copias.map((c) => h("div", { class: "cop-fila" }, h("span", { text: `${fecha(c.nombre)} · ${motivo[c.motivo.replace(/-\d+$/, "")] || c.motivo}` }), h("span", { class: "vid-ayuda", text: `${c.videos} vídeos · ${c.marcas} marcas` }),
+    h("div", { class: "rut-fila" }, h("b", { text: "Segunda carpeta de copias (disco externo, Dropbox…)" }),
+      h("span", { class: "vid-ayuda", text: fuera.ruta ? `Cada copia se guarda también en ${fuera.ruta}.` : "Si se pierde el Mac, las copias que están en el mismo disco se pierden con él. Elige otra carpeta y se copiará allí cada copia." }),
+      fuera.aviso ? h("span", { class: "vid-ayuda", style: { color: "#b45309" }, text: fuera.aviso }) : null,
+      h("div", { class: "vid-herr" },
+        h("button", { type: "button", class: "btn", onclick: async () => { const n = await elegirCarpeta(fuera.ruta || ""); if (n) { await invoke("guardar_copias_externa", { ruta: n }); await panelCarpetas(cont); } } }, fuera.ruta ? "Cambiar…" : "Elegir carpeta…"),
+        fuera.ruta ? h("button", { type: "button", class: "btn fantasma", onclick: async () => { await invoke("guardar_copias_externa", { ruta: null }); await panelCarpetas(cont); } }, "Quitar") : null)),
+    copias.length ? h("div", null, copias.map((c) => h("div", { class: "cop-fila" }, h("span", { text: `${fecha(c.nombre)} · ${motivo[c.motivo.replace(/-\d+$/, "")] || c.motivo}${c.directo ? " · Directo" : ""}` }), h("span", { class: "vid-ayuda", text: c.directo ? `${c.partidos} partidos (${c.directo.replace("directo_", "")})` : `${c.videos} vídeos · ${c.marcas} marcas` }),
       h("button", { type: "button", class: "btn", onclick: () => restaurar(c) }, "Restaurar")))) : h("p", { class: "vid-ayuda", text: "Aún no hay copias." }),
     h("p", { class: "vid-ayuda", text: `Esquema de datos ${est.esquema} · compilación ${est.compilacion}` }), msg);
 }

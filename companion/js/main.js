@@ -19,6 +19,7 @@ import { activarExportacion } from "./exportar-auto.js";
 import { cargarImagenes } from "./imagenes.js";
 import { alternarInspector, inspectorAbierto, pintarInspector } from "./views/inspector.js";
 import { abrirBusqueda } from "./views/buscar.js";
+import { vaciarPendientes } from "./guardado.js";
 
 // carga aparte: es solo del Mac y así Companion no la lleva
 const vistaCerebro = async (main) => (await import("./views/cerebro.js")).vistaCerebro(main);
@@ -231,6 +232,10 @@ function accionMenu(id) {
   else if (id === "lateral") alternarPlegado();
   else if (id.startsWith("ir:")) irA(MODULOS[id.slice(3)]);
 }
+// Antes de salir el Mac pide guardar lo diferido (notas, tácticas): el campo en edición se confirma con un blur y se vacían los guardados pendientes.
+if (MODO === "nativo" && window.__TAURI__?.event) window.__TAURI__.event.listen("guardar-todo", async () => {
+  try { document.activeElement?.blur?.(); await new Promise((r) => setTimeout(r, 0)); await vaciarPendientes(); } finally { invoke("guardado_listo").catch(() => {}); }
+});
 if (MODO === "nativo" && window.__TAURI__?.event) window.__TAURI__.event.listen("menu", (e) => { if (document.hasFocus()) accionMenu(e.payload); });
 else if (!aux) { // sin menú nativo (iPad, navegador): los mismos atajos desde el teclado
   const orden = ["video", "playbook", "equipo", "notas", "jugadores", "partidos", "tiros", "cerebro"];
